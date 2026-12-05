@@ -95,6 +95,7 @@ export const Signal = {
   ProbeErrors: "probe_errors",
   CustomRootCa: "custom_root_ca",
   SecondaryUserProfile: "secondary_user_profile",
+  PrivateProfile: "private_profile",
 } as const;
 /** One of the signals in {@link Signal}. */
 export type Signal = (typeof Signal)[keyof typeof Signal];
