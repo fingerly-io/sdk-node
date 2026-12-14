@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3
+
+- `EventTrigger`'s documentation says what it holds: the signal group and
+  the group's combined weight; the detectors are in the archived document's
+  `risk.triggers`.
+
 ## 0.5.2
 
 - Names the Android `private_profile` signal: the app runs in a private or
