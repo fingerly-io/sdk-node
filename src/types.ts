@@ -95,7 +95,12 @@ export interface EventDocument {
   [key: string]: unknown;
 }
 
-/** One signal that contributed to an event's suspect score. */
+/**
+ * One signal group that contributed to an event's suspect score: `signal` is
+ * the group, such as `vpn` or `attestation_failed`, `weight` the group's
+ * combined weight. The individual detectors are in the archived document's
+ * `risk.triggers`.
+ */
 export type EventTrigger = Omit<
   components["schemas"]["EventTriggerOut"],
   "signal" | "confidence"
