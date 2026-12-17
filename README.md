@@ -32,7 +32,7 @@ Node.js 18.16 or newer. No runtime dependencies.
 **2. Install.**
 
 ```sh
-npm install @fingerly/node@^0.5.4
+npm install @fingerly/node@^0.6.0
 ```
 
 **3. Read an event.**
@@ -113,7 +113,7 @@ const page = await fingerly.events.list({
 for (const event of page.rows) console.log(event.ai?.provider, event.ai?.name);
 ```
 
-Every closed set of values has a runtime constant with a same-named type: `Signal`, `SuspectLevel`, `Confidence`, `EventState`, `Platform`, `Environment`, `AnonymityNetwork`, `DeviceKind`, `VisitorKind`, `AIPurpose`, `AIRuntime`, `AIVerificationMethod`, `AIVerificationResult`, `AttestationState`, `AttestationStatus`, `AttestSkippedReason`, `VerifyReason`, `DeviceCheckErrorCode`, `WebhookEventType` and `ProxyFailureKind`. A member is its value in PascalCase, word by word (`Signal.FingerprintSuppressed` is `"fingerprint_suppressed"`). Fields the server fills are typed open, such as `SuspectLevel | (string & {})`, so comparing with the constant or with the string both compile, and a value a newer server adds still reaches your code.
+Every closed set of values has a runtime constant with a same-named type: `Signal`, `SuspectLevel`, `Confidence`, `EventState`, `Platform`, `SdkPlatform`, `Environment`, `Browser`, `OperatingSystem`, `AnonymityNetwork`, `DeviceKind`, `VisitorKind`, `RiskSource`, `AIPurpose`, `AIRuntime`, `AIVerificationMethod`, `AIVerificationResult`, `AttestationState`, `AttestationStatus`, `AttestSkippedReason`, `VerifyReason`, `DeviceCheckErrorCode`, `RateLimitScope`, `WebhookEventType`, `WebhookEnvironment`, `RefusalReason` (the `reason` of an `identification.refused` webhook), `BillingStatus` (the statuses of a `billing.status_changed` webhook) and `ProxyFailureKind`. A member is its value in PascalCase, word by word (`Signal.FingerprintSuppressed` is `"fingerprint_suppressed"`). Fields the server fills are typed open, such as `SuspectLevel | (string & {})`, so comparing with the constant or with the string both compile, and a value a newer server adds still reaches your code. `event.agent` names apps, crawlers, AI agents and tools as well as browsers, so it stays a `string`: compare it with `Browser` and let any other name through.
 
 ```ts
 import { Signal, SuspectLevel } from "@fingerly/node";
@@ -284,7 +284,7 @@ The handler never throws, so your framework never turns an outage into a 500 wit
 
 When the visitor disconnects, the upstream call is cancelled and nothing is logged. The proxy key, like the secret key, is checked on the first request, so a build without secrets can load the route module.
 
-The proxy reports itself upstream as `node/0.5.4`, which the dashboard shows per proxy.
+The proxy reports itself upstream as `node/0.6.0`, which the dashboard shows per proxy.
 
 <details>
 <summary>Proxy options</summary>
