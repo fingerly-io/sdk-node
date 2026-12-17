@@ -13,8 +13,11 @@ import type {
   DeviceKind,
   Environment,
   EventState,
+  OperatingSystem,
   Platform,
   ProxyFailureKind,
+  RiskSource,
+  SdkPlatform,
   Signal,
   SuspectLevel,
   VerifyReason,
@@ -70,7 +73,7 @@ export interface EventDocument {
   request_id: string;
   occurred_at: string;
   sdk: {
-    platform: string;
+    platform: SdkPlatform | (string & {});
     version: string;
   };
   ip_network?: string;
@@ -81,7 +84,7 @@ export interface EventDocument {
     score: number;
     level: SuspectLevel | (string & {});
     threshold: number;
-    source: string;
+    source: RiskSource | (string & {});
     revision?: number;
     triggers: Array<{
       signal: SignalName;
@@ -162,6 +165,8 @@ export type Event = Omit<
   | "triggers"
   | "state"
   | "platform"
+  | "sdk_platform"
+  | "os"
   | "environment"
   | "anonymity_network"
   | "device_kind"
@@ -172,6 +177,8 @@ export type Event = Omit<
   suspect_level?: SuspectLevel | (string & {});
   state: EventState | (string & {});
   platform: Platform | (string & {});
+  sdk_platform: SdkPlatform | (string & {});
+  os?: OperatingSystem | (string & {});
   environment: Environment | (string & {});
   anonymity_network?: AnonymityNetwork | (string & {});
   device_kind?: DeviceKind | (string & {});

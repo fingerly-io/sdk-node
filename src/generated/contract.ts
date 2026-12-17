@@ -1097,7 +1097,9 @@ export interface components {
             request_id?: string;
         };
         EventRowOut: {
+            /** @description What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here */
             agent?: string;
+            /** @description The browser's major version */
             agent_version?: string;
             /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and how far its claim was checked */
             ai?: components["schemas"]["AIAgentOut"] | null;
@@ -1125,7 +1127,11 @@ export interface components {
             ip_network?: string;
             occurred_at: string;
             origin?: string;
-            os?: string;
+            /**
+             * @description The operating system, without a release. New values can be added within API v1, so accept values not listed here.
+             * @enum {string}
+             */
+            os?: "Android" | "ChromeOS" | "iOS" | "Linux" | "macOS" | "Windows";
             /**
              * @description New values can be added within API v1, so accept values not listed here.
              * @enum {string}
@@ -1136,6 +1142,7 @@ export interface components {
             /** @description Why enrichment did not happen, on an unavailable event */
             reason?: string;
             request_id: string;
+            /** @description The SDK that sent the report: web, ios, android, or a bridge such as react-native-ios or flutter-android */
             sdk_platform: string;
             sdk_version: string;
             /**
@@ -1529,7 +1536,9 @@ export interface components {
             request_id: string;
         };
         SDKEventOut: {
+            /** @description What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here */
             agent?: string;
+            /** @description The browser's major version */
             agent_version?: string;
             /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and how far its claim was checked */
             ai?: components["schemas"]["AIAgentOut"] | null;
@@ -1564,7 +1573,11 @@ export interface components {
             ip_network?: string;
             occurred_at: string;
             origin?: string;
-            os?: string;
+            /**
+             * @description The operating system, without a release. New values can be added within API v1, so accept values not listed here.
+             * @enum {string}
+             */
+            os?: "Android" | "ChromeOS" | "iOS" | "Linux" | "macOS" | "Windows";
             /**
              * @description New values can be added within API v1, so accept values not listed here.
              * @enum {string}
@@ -1575,6 +1588,7 @@ export interface components {
             /** @description Why enrichment did not happen, on an unavailable event */
             reason?: string;
             request_id: string;
+            /** @description The SDK that sent the report: web, ios, android, or a bridge such as react-native-ios or flutter-android */
             sdk_platform: string;
             sdk_version: string;
             /**

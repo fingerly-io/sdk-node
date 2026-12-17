@@ -374,3 +374,179 @@ export const ProxyFailureKind = {
 /** One of the kinds in {@link ProxyFailureKind}. */
 export type ProxyFailureKind =
   (typeof ProxyFailureKind)[keyof typeof ProxyFailureKind];
+
+/**
+ * The browsers `agent` can name. That field also names apps, crawlers, AI
+ * agents and tools, so it is not a closed set: compare with these and let any
+ * other value through.
+ */
+export const Browser = {
+  /** Brave. */
+  Brave: "Brave",
+  /** Chrome, and a browser that names itself nowhere, such as Vivaldi by default. */
+  Chrome: "Chrome",
+  /** DuckDuckGo. */
+  DuckDuckGo: "DuckDuckGo",
+  /** Edge. */
+  Edge: "Edge",
+  /** Firefox. Tor Browser presents itself as Firefox. */
+  Firefox: "Firefox",
+  /** Opera. */
+  Opera: "Opera",
+  /** Safari. */
+  Safari: "Safari",
+  /** Samsung Internet. */
+  SamsungInternet: "Samsung Internet",
+  /** Vivaldi, when its user lets it name itself. */
+  Vivaldi: "Vivaldi",
+  /** Yandex Browser. */
+  YandexBrowser: "Yandex Browser",
+} as const;
+/** One of the values in {@link Browser}. */
+export type Browser = (typeof Browser)[keyof typeof Browser];
+
+/**
+ * The operating systems `os` can name, without a release.
+ */
+export const OperatingSystem = {
+  /** Android. */
+  Android: "Android",
+  /** ChromeOS. */
+  ChromeOs: "ChromeOS",
+  /** iOS and iPadOS. */
+  Ios: "iOS",
+  /** Linux. */
+  Linux: "Linux",
+  /** macOS. An iPad asking for desktop sites also says macOS. */
+  MacOs: "macOS",
+  /** Windows. */
+  Windows: "Windows",
+} as const;
+/** One of the values in {@link OperatingSystem}. */
+export type OperatingSystem =
+  (typeof OperatingSystem)[keyof typeof OperatingSystem];
+
+/**
+ * The SDKs `sdk_platform` can name. It is finer than the scoring profile in
+ * `platform`: a Flutter app on iOS is scored as iOS.
+ */
+export const SdkPlatform = {
+  /** The browser SDK, and the framework packages built on it. */
+  Web: "web",
+  /** The iOS SDK. */
+  Ios: "ios",
+  /** The Android SDK. */
+  Android: "android",
+  /** React Native on iOS. */
+  ReactNativeIos: "react-native-ios",
+  /** React Native on Android. */
+  ReactNativeAndroid: "react-native-android",
+  /** Flutter on iOS. */
+  FlutterIos: "flutter-ios",
+  /** Flutter on Android. */
+  FlutterAndroid: "flutter-android",
+  /** Lynx on iOS. */
+  LynxIos: "lynx-ios",
+  /** Lynx on Android. */
+  LynxAndroid: "lynx-android",
+} as const;
+/** One of the values in {@link SdkPlatform}. */
+export type SdkPlatform = (typeof SdkPlatform)[keyof typeof SdkPlatform];
+
+/**
+ * Which risk profile scored an event: the `source` of an archived document's
+ * `risk`.
+ */
+export const RiskSource = {
+  /** The SDK key's own profile. */
+  Key: "key",
+  /** The organization's profile. */
+  Organization: "organization",
+  /** The weights the platform ships with. */
+  Default: "default",
+} as const;
+/** One of the values in {@link RiskSource}. */
+export type RiskSource = (typeof RiskSource)[keyof typeof RiskSource];
+
+/**
+ * The `environment` of a webhook delivery.
+ */
+export const WebhookEnvironment = {
+  /** Sent for production traffic. */
+  Live: "live",
+  /** Sent for staging and development traffic. */
+  Test: "test",
+} as const;
+/** One of the values in {@link WebhookEnvironment}. */
+export type WebhookEnvironment =
+  (typeof WebhookEnvironment)[keyof typeof WebhookEnvironment];
+
+/**
+ * Why identify requests were refused: the `reason` of an
+ * `identification.refused` webhook.
+ */
+export const RefusalReason = {
+  /** The key has expired. */
+  ExpiredKey: "expired_key",
+  /** The key was revoked. */
+  RevokedKey: "revoked_key",
+  /** The site is not among the key's allowed origins. */
+  OriginNotAllowed: "origin_not_allowed",
+  /** A secret key was sent from a mobile app. */
+  SecretKeyInApp: "secret_key_in_app",
+  /** The production key names no app for the platform. */
+  AppNotConfigured: "app_not_configured",
+  /** The app is not among the key's allowed apps. */
+  AppNotAllowed: "app_not_allowed",
+  /** The organization is suspended or closed. */
+  OrganizationSuspended: "organization_suspended",
+  /** Billing is blocked. */
+  BillingBlocked: "billing_blocked",
+  /** The organization is out of credit. */
+  NoCredit: "no_credit",
+  /** A rate limit was exceeded; `scope` says which. */
+  RateLimited: "rate_limited",
+} as const;
+/** One of the values in {@link RefusalReason}. */
+export type RefusalReason = (typeof RefusalReason)[keyof typeof RefusalReason];
+
+/**
+ * Which limit refused a request: `FingerlyAPIError.rateLimitScope`, and the
+ * `scope` of an `identification.refused` webhook for `rate_limited`.
+ */
+export const RateLimitScope = {
+  /** The key's own limit. */
+  Key: "key",
+  /** The organization's limit. */
+  Organization: "organization",
+  /** The organization's limit on staging and development traffic together. */
+  OrganizationNonproduction: "organization_nonproduction",
+  /** The share of the organization's limit that is kept for production. */
+  OrganizationReserve: "organization_reserve",
+  /** The project's share of the organization's limit. */
+  ProjectShare: "project_share",
+  /** One visitor address sending too fast with a public key. */
+  Address: "address",
+  /** The organization's daily allowance, renewed at the next UTC day. Only agent sightings have one. */
+  Daily: "daily",
+} as const;
+/** One of the values in {@link RateLimitScope}. */
+export type RateLimitScope =
+  (typeof RateLimitScope)[keyof typeof RateLimitScope];
+
+/**
+ * An organization's billing status: `previous_status` and `current_status` of
+ * a `billing.status_changed` webhook.
+ */
+export const BillingStatus = {
+  /** No payment method on file. Traffic is paid from credit. */
+  Free: "free",
+  /** A payment method is on file. */
+  Active: "active",
+  /** A payment failed. Traffic is still accepted. */
+  PastDue: "past_due",
+  /** Identify requests are refused. */
+  Blocked: "blocked",
+} as const;
+/** One of the values in {@link BillingStatus}. */
+export type BillingStatus = (typeof BillingStatus)[keyof typeof BillingStatus];

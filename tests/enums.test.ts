@@ -8,17 +8,25 @@ import {
   AttestSkippedReason,
   AttestationState,
   AttestationStatus,
+  BillingStatus,
+  Browser,
   Confidence,
   DeviceCheckErrorCode,
   DeviceKind,
   Environment,
   EventState,
+  OperatingSystem,
   Platform,
   ProxyFailureKind,
+  RateLimitScope,
+  RefusalReason,
+  RiskSource,
+  SdkPlatform,
   Signal,
   SuspectLevel,
   VerifyReason,
   VisitorKind,
+  WebhookEnvironment,
   WebhookEventType,
   type AIAgent,
   type Attestation,
@@ -226,6 +234,70 @@ describe("enum constants", () => {
       "staging",
       "development",
     ]);
+    expect(Object.values(Browser)).toEqual([
+      "Brave",
+      "Chrome",
+      "DuckDuckGo",
+      "Edge",
+      "Firefox",
+      "Opera",
+      "Safari",
+      "Samsung Internet",
+      "Vivaldi",
+      "Yandex Browser",
+    ]);
+    expect(Object.values(OperatingSystem)).toEqual([
+      "Android",
+      "ChromeOS",
+      "iOS",
+      "Linux",
+      "macOS",
+      "Windows",
+    ]);
+    expect(Object.values(SdkPlatform)).toEqual([
+      "web",
+      "ios",
+      "android",
+      "react-native-ios",
+      "react-native-android",
+      "flutter-ios",
+      "flutter-android",
+      "lynx-ios",
+      "lynx-android",
+    ]);
+    expect(Object.values(RiskSource)).toEqual([
+      "key",
+      "organization",
+      "default",
+    ]);
+    expect(Object.values(WebhookEnvironment)).toEqual(["live", "test"]);
+    expect(Object.values(RefusalReason)).toEqual([
+      "expired_key",
+      "revoked_key",
+      "origin_not_allowed",
+      "secret_key_in_app",
+      "app_not_configured",
+      "app_not_allowed",
+      "organization_suspended",
+      "billing_blocked",
+      "no_credit",
+      "rate_limited",
+    ]);
+    expect(Object.values(RateLimitScope)).toEqual([
+      "key",
+      "organization",
+      "organization_nonproduction",
+      "organization_reserve",
+      "project_share",
+      "address",
+      "daily",
+    ]);
+    expect(Object.values(BillingStatus)).toEqual([
+      "free",
+      "active",
+      "past_due",
+      "blocked",
+    ]);
     expect(Object.values(AnonymityNetwork)).toEqual([
       "tor",
       "relay",
@@ -344,6 +416,13 @@ describe("enum types", () => {
     expectTypeOf<Event["anonymity_network"]>().toEqualTypeOf<
       AnonymityNetwork | (string & {}) | undefined
     >();
+    expectTypeOf<Event["os"]>().toEqualTypeOf<
+      OperatingSystem | (string & {}) | undefined
+    >();
+    expectTypeOf<Event["sdk_platform"]>().toEqualTypeOf<
+      SdkPlatform | (string & {})
+    >();
+    expectTypeOf<Event["agent"]>().toEqualTypeOf<string | undefined>();
     expectTypeOf<Event["device_kind"]>().toEqualTypeOf<
       DeviceKind | (string & {}) | undefined
     >();
