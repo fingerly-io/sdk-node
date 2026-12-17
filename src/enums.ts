@@ -84,6 +84,7 @@ export const Signal = {
   HighActivity: "high_activity",
   IncognitoMode: "incognito_mode",
   Incognito: "incognito",
+  PrivateRecurrence: "private_recurrence",
   PrivacySettings: "privacy_settings",
   EmbeddedWebView: "embedded_web_view",
   ActiveCall: "active_call",

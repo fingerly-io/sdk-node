@@ -1205,13 +1205,17 @@ export interface components {
              * @enum {string}
              */
             attest_skipped?: "not_offered" | "unsupported" | "challenge_unavailable" | "key_error" | "timeout" | "backoff" | "install_unavailable";
+            /** @description Web only, with continuity device: at most 40 pairs of numbers the SDK measures while the page is open. Used for this answer and not stored. Malformed readings are ignored */
+            clock?: number[][];
             /**
              * @description The SDK's consent state; must be granted, or the request is refused with consent_required
              * @enum {string}
              */
             consent?: "granted";
-            /** @description Web only: session asks for next_seal with an identified answer, which the page keeps for the life of its tab and sends back as seal. Omitted, no seal is issued and the page keeps nothing */
+            /** @description Web only: session asks for next_seal with an identified answer, which the page keeps for the life of its tab and sends back as seal. device also asks for next_mark, which the page keeps in its storage and sends back as mark; browsers it does not apply to are answered as with session. Omitted, neither is issued and the page keeps nothing */
             continuity?: string;
+            /** @description Web only, with continuity device: the next_mark this browser last received. Bound to the project and the page origin. One that does not verify is ignored */
+            mark?: string;
             /** @description Empty for a report. ticket asks for a web freshness ticket instead: a public key on the web only, with a body of v, op and sdk, answered 200 with ticket and expires_at, never charged */
             op?: string;
             /** @description Which SDK collected these signals */
@@ -1228,6 +1232,13 @@ export interface components {
             ticket?: string;
             /** @description Web only, next to a ticket whose answer carried pow_bits: the smallest decimal nonce n, from 0 up, such that SHA-256(ticket || ':' || n) starts with at least pow_bits zero bits */
             ticket_pow?: string;
+            /**
+             * Format: int64
+             * @description Web only, with continuity device: one whole number the SDK measures while the page is open. Used for this answer and not stored with the event. One that cannot be used is ignored
+             */
+            touch?: number | null;
+            /** @description Web only, with continuity device: at most 8 triples of numbers the SDK measures. Used for this answer and not stored with the event. Malformed readings are ignored */
+            uptime?: number[][];
             /**
              * Format: int64
              * @description Wire envelope version. Must equal 3.
@@ -1250,6 +1261,8 @@ export interface components {
             identifiable: boolean;
             /** @description Fresh attestation challenge ticket and dynamic offer flags for the next native submission */
             next_attestation?: components["schemas"]["AttestationChallengeOut"] | null;
+            /** @description Web only, when the report asked for continuity device: the device mark to keep and send as mark from now on. Absent when the mark the report carried stays valid */
+            next_mark?: string;
             /** @description Web only, when the report asked for continuity session and a private window was identified: the session seal to send as seal on the next report from this tab */
             next_seal?: components["schemas"]["WebSealOut"] | null;
             /** @description Web only: a fresh freshness ticket for the next report from this page, so it needs no ticket request */
@@ -1305,7 +1318,7 @@ export interface components {
              * @description New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            signal: "incognito" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "frida" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall";
+            signal: "incognito" | "private_recurrence" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "frida" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall";
             /**
              * Format: int64
              * @description What this signal added to the score
@@ -1320,13 +1333,17 @@ export interface components {
              * @enum {string}
              */
             attest_skipped?: "not_offered" | "unsupported" | "challenge_unavailable" | "key_error" | "timeout" | "backoff" | "install_unavailable";
+            /** @description Web only, with continuity device: at most 40 pairs of numbers the SDK measures while the page is open. Used for this answer and not stored. Malformed readings are ignored */
+            clock?: number[][];
             /**
              * @description The SDK's consent state; must be granted, or the request is refused with consent_required
              * @enum {string}
              */
             consent?: "granted";
-            /** @description Web only: session asks for next_seal with an identified answer, which the page keeps for the life of its tab and sends back as seal. Omitted, no seal is issued and the page keeps nothing */
+            /** @description Web only: session asks for next_seal with an identified answer, which the page keeps for the life of its tab and sends back as seal. device also asks for next_mark, which the page keeps in its storage and sends back as mark; browsers it does not apply to are answered as with session. Omitted, neither is issued and the page keeps nothing */
             continuity?: string;
+            /** @description Web only, with continuity device: the next_mark this browser last received. Bound to the project and the page origin. One that does not verify is ignored */
+            mark?: string;
             /** @description Empty for a report. ticket asks for a web freshness ticket instead: a public key on the web only, with a body of v, op and sdk, answered 200 with ticket and expires_at, never charged */
             op?: string;
             /** @description Which SDK collected these signals */
@@ -1343,6 +1360,13 @@ export interface components {
             ticket?: string;
             /** @description Web only: the proof of work for a ticket whose answer carried pow_bits */
             ticket_pow?: string;
+            /**
+             * Format: int64
+             * @description Web only, with continuity device: one whole number the SDK measures while the page is open. Used for this answer and not stored with the event. One that cannot be used is ignored
+             */
+            touch?: number | null;
+            /** @description Web only, with continuity device: at most 8 triples of numbers the SDK measures. Used for this answer and not stored with the event. Malformed readings are ignored */
+            uptime?: number[][];
             /**
              * Format: int64
              * @description Wire envelope version. Must equal 3.
@@ -1479,7 +1503,7 @@ export interface components {
             /** @description key, organization or default */
             scope: string;
             /** @description New values can be added within API v1, so accept values not listed here. */
-            signals: ("incognito" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "frida" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall")[];
+            signals: ("incognito" | "private_recurrence" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "frida" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall")[];
             /** @description Whether this scope has its own saved configuration */
             stored: boolean;
             /** Format: int64 */
@@ -1675,7 +1699,7 @@ export interface components {
              * @description New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            signal: "incognito" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "frida" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall";
+            signal: "incognito" | "private_recurrence" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "frida" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall";
             weights: {
                 [key: string]: number;
             };

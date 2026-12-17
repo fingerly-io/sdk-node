@@ -100,6 +100,7 @@ const SERVER_SIGNALS = [
   "high_activity",
   "identity_obfuscated",
   "incognito",
+  "private_recurrence",
   "ip_abuser",
   "ip_blocklist_attack_source",
   "ip_blocklist_email_spam",
