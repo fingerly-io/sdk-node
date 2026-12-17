@@ -1097,7 +1097,7 @@ export interface components {
             request_id?: string;
         };
         EventRowOut: {
-            /** @description What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here */
+            /** @description What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Tor Browser, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here */
             agent?: string;
             /** @description The browser's major version */
             agent_version?: string;
@@ -1536,7 +1536,7 @@ export interface components {
             request_id: string;
         };
         SDKEventOut: {
-            /** @description What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here */
+            /** @description What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Tor Browser, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here */
             agent?: string;
             /** @description The browser's major version */
             agent_version?: string;

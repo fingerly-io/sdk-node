@@ -243,6 +243,7 @@ describe("enum constants", () => {
       "Opera",
       "Safari",
       "Samsung Internet",
+      "Tor Browser",
       "Vivaldi",
       "Yandex Browser",
     ]);
