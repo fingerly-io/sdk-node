@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0
+
+- Names every AI agent and its operator with a fixed identifier:
+  `AIAgentId` (such as `AIAgentId.ChatgptAgent`, `"chatgpt-agent"`) and
+  `AIProvider` (such as `AIProvider.Openai`, `"openai"`).
+- `AIAgent` gains `id` and `provider_name`. `provider` is now the provider
+  identifier, such as `openai`, and `provider_name` the display name, such as
+  `OpenAI`. `id` and `provider` are present when `declared` is true, so both
+  are optional. Compare `id` and `provider`, never `name` or `provider_name`,
+  and check that `verification.result` is `AIVerificationResult.Pass` before
+  letting an agent in.
+- `events.list` takes `aiAgent`, an `AIAgentId`, and `aiProvider` takes an
+  `AIProvider` identifier instead of a display name.
+
 ## 0.6.0
 
 - Names every fixed value that had no constant yet: `Browser`,
