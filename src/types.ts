@@ -114,7 +114,7 @@ export type EventTrigger = Omit<
   confidence?: Confidence | (string & {});
 };
 
-/** How an AI agent's claimed identity was checked, and what that found. */
+/** Whether an AI agent's claimed identity was confirmed, and by which check. */
 export interface AIVerification {
   method: AIVerificationMethod | (string & {});
   result: AIVerificationResult | (string & {});
@@ -122,17 +122,14 @@ export interface AIVerification {
 
 /**
  * The AI agent behind an `ai_bot` event: who operates it, what its traffic is
- * for and how far its claim was checked.
+ * for and whether its claim was confirmed.
  *
- * The agent is named by a Web Bot Auth signature when the request carried
- * one, otherwise by its user agent. `verification` says how far that was
- * checked: `AIVerificationMethod.Signature` (the operator's published key
- * signed the request) or `AIVerificationMethod.IpList` (the address is inside
- * the operator's published ranges), with result `AIVerificationResult.Pass`,
- * `AIVerificationResult.Fail` (the name was borrowed), or
+ * `verification.result` is `AIVerificationResult.Pass` (confirmed to come
+ * from the operator it names), `AIVerificationResult.Fail` (the name is
+ * borrowed: the request did not come from that operator) or
  * `AIVerificationResult.NotAttempted` with method `AIVerificationMethod.None`
- * (the operator publishes nothing to check against, or it could not be
- * checked; the name is then only the client's claim).
+ * (it could not be confirmed; the name is only the client's claim).
+ * `verification.method` names which check confirmed it.
  *
  * Code compares `id` and `provider` with {@link AIAgentId} and
  * {@link AIProvider}; `name` and `provider_name` are display text that can
@@ -163,7 +160,7 @@ export interface AIAgent {
   provider_name: string;
   purpose: AIPurpose | (string & {});
   runtime: AIRuntime | (string & {});
-  /** True when the agent named itself, in its user agent or a signature. */
+  /** True when the agent named itself. */
   declared: boolean;
   verification: AIVerification;
 }
@@ -225,11 +222,11 @@ export interface AgentSighting {
   host?: string;
   /** The request method as received; GET when absent. */
   method?: string;
-  /** The Web Bot Auth `Signature` header; at most 4096 bytes. */
+  /** The `Signature` header; at most 4096 bytes. */
   signature?: string;
-  /** The Web Bot Auth `Signature-Input` header; at most 4096 bytes. */
+  /** The `Signature-Input` header; at most 4096 bytes. */
   signature_input?: string;
-  /** The Web Bot Auth `Signature-Agent` header; at most 4096 bytes. */
+  /** The `Signature-Agent` header; at most 4096 bytes. */
   signature_agent?: string;
   /** Times this exact request was served since it was last reported; 1 when absent. */
   count?: number;
@@ -242,7 +239,8 @@ export interface AgentSighting {
 export interface AgentAnswer {
   /**
    * Seconds this answer may be reused for the same user agent, address and
-   * `Signature-Agent`; 0 for a signed request, which is checked every time.
+   * `Signature-Agent`; 0 for a request carrying `Signature` and
+   * `Signature-Input`.
    */
   ttl: number;
   visitor_kind: VisitorKind | (string & {});

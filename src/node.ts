@@ -221,8 +221,8 @@ export function toHeaders(raw: IncomingMessage["headers"]): Headers {
       // A header Fetch refuses is not one the proxy forwards anyway.
     }
   }
-  // HTTP/2 sends the Host as `:authority`, a name Fetch refuses; without it
-  // the API cannot check a Web Bot Auth signature, which signs the host.
+  // HTTP/2 sends the Host as `:authority`, a name Fetch refuses, so it is
+  // restored as `host` here.
   const authority = raw[":authority"];
   if (!headers.has("host") && typeof authority === "string" && authority)
     try {

@@ -392,9 +392,8 @@ export const AIRuntime = {
 export type AIRuntime = (typeof AIRuntime)[keyof typeof AIRuntime];
 
 /**
- * How an AI agent's claimed identity was checked: `Signature` (a signed
- * request), `IpList` (the operator's published address ranges), `ReverseDns`
- * (a reverse lookup confirmed forward) or `None`.
+ * Which check confirmed an AI agent's claimed identity: `Signature`,
+ * `IpList`, `ReverseDns` or `None` (it could not be confirmed).
  */
 export const AIVerificationMethod = {
   Signature: "signature",
@@ -407,8 +406,10 @@ export type AIVerificationMethod =
   (typeof AIVerificationMethod)[keyof typeof AIVerificationMethod];
 
 /**
- * What checking an AI agent's claimed identity found: `Pass` (the claim
- * held), `Fail` (it was checked and did not hold) or `NotAttempted`.
+ * Whether an AI agent's claimed identity was confirmed: `Pass` (it comes
+ * from the operator it names), `Fail` (the name is borrowed: it did not come
+ * from that operator) or `NotAttempted` (it could not be confirmed; the name
+ * is only the client's claim).
  */
 export const AIVerificationResult = {
   Pass: "pass",

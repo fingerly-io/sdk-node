@@ -106,7 +106,7 @@ type Outcome = "sent" | "empty" | "held" | "dropped";
  * server said about them.
  *
  * It decides nothing about a visitor: every reported request goes to the
- * API as raw input (user agent, address, host, method and the Web Bot Auth
+ * API as raw input (user agent, address, host, method and the `Signature`
  * headers, never the path, query, cookies or body), and `lookup` answers from
  * the API's earlier answers, kept in a bounded in-memory cache. Reports are
  * batched and sent in the background; nothing here ever delays a response or
@@ -896,7 +896,7 @@ function tooLong(value: HeaderValue): boolean {
   );
 }
 
-/** A header left out when absent, empty or too long: Web Bot Auth or Host. */
+/** A header left out when absent, empty or too long: a `Signature` header or Host. */
 function optional(value: string | null): HeaderValue | null {
   if (value === null || value === "") return null;
   const header = headerValue(value);

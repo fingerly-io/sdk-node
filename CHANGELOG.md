@@ -58,7 +58,7 @@
   same request, or `AgentSightings.Unknown`. `flush()` and `close()` send
   what is waiting and never reject. `fingerly.agents.sightings(items)` is
   the call underneath.
-- The proxy forwards the Web Bot Auth `Signature`, `Signature-Input` and
+- The proxy forwards the `Signature`, `Signature-Input` and
   `Signature-Agent` headers, each up to 4096 bytes.
 - `Signal` names `ai_spoofed` and `identity_obfuscated`; `vpn_timezone` is
   gone, as the server no longer sends it.
@@ -81,8 +81,7 @@
   `localhost`.
 - An async `onError` hook that rejects, on the proxy or the reporter, no
   longer ends the process with an unhandled rejection.
-- The Node proxy forwards the host of an HTTP/2 request, so the API can check
-  a Web Bot Auth signature on it.
+- The Node proxy forwards the host of an HTTP/2 request.
 - The reporter never sends a field the API would refuse the whole report
   over, measured as the API decodes it: a request whose user agent or method
   is over 4096 bytes is not reported, and a `Host` over 4096 bytes is left
