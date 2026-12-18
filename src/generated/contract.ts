@@ -903,14 +903,14 @@ export interface components {
              * @description The agent's fixed identifier, such as gptbot or chatgpt-agent: the value to compare against, through your SDK's AI agent constants. Present when declared is true. It names a claim: check verification.result before trusting it. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            id?: "gptbot" | "oai-searchbot" | "chatgpt-user" | "chatgpt-agent" | "claude-agent" | "claude-user" | "claude-searchbot" | "claudebot" | "claude-web" | "anthropic-ai" | "google-agent" | "google-notebooklm" | "gemini-deep-research" | "google-cloudvertexbot" | "perplexity-user" | "perplexitybot" | "meta-externalfetcher" | "meta-externalagent" | "meta-webindexer" | "amzn-user" | "amzn-searchbot" | "amazonbot" | "mistralai-user" | "duckassistbot" | "bytespider" | "ccbot" | "youbot" | "diffbot" | "cohere-ai" | "timpibot" | "omgili" | "imagesiftbot" | "ai2bot" | "browserbase";
+            id?: "gptbot" | "oai-searchbot" | "chatgpt-user" | "chatgpt-agent" | "claude-agent" | "claude-user" | "claude-searchbot" | "claudebot" | "claude-web" | "anthropic-ai" | "google-agent" | "google-notebooklm" | "gemini-deep-research" | "google-cloudvertexbot" | "perplexity-user" | "perplexitybot" | "meta-externalfetcher" | "meta-externalagent" | "meta-webindexer" | "amzn-user" | "amzn-searchbot" | "amazonbot" | "mistralai-user" | "duckassistbot" | "bytespider" | "ccbot" | "youbot" | "diffbot" | "cohere-ai" | "timpibot" | "omgili" | "imagesiftbot" | "ai2bot" | "browserbase" | "anchor-browser";
             /** @description The agent's name as its operator writes it, such as GPTBot or ChatGPT agent. Display text that can change: compare id instead */
             name: string;
             /**
              * @description The fixed identifier of the company that operates the agent, such as openai, anthropic or google. Present when declared is true. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            provider?: "openai" | "anthropic" | "google" | "perplexity" | "meta" | "amazon" | "mistral-ai" | "duckduckgo" | "bytedance" | "common-crawl" | "you-com" | "diffbot" | "cohere" | "timpi" | "webz-io" | "imagesift" | "allen-institute-for-ai" | "browserbase";
+            provider?: "openai" | "anthropic" | "google" | "perplexity" | "meta" | "amazon" | "mistral-ai" | "duckduckgo" | "bytedance" | "common-crawl" | "you-com" | "diffbot" | "cohere" | "timpi" | "webz-io" | "imagesift" | "allen-institute-for-ai" | "browserbase" | "anchor-browser";
             /** @description The company's name as it writes it, such as OpenAI. Display text: compare provider instead */
             provider_name: string;
             /**
@@ -2066,9 +2066,9 @@ export interface operations {
                 /** @description human, ai_bot, automation or search_crawler */
                 kind?: "human" | "ai_bot" | "automation" | "search_crawler";
                 /** @description An AI agent's identifier, such as chatgpt-agent or gptbot */
-                ai_agent?: "gptbot" | "oai-searchbot" | "chatgpt-user" | "chatgpt-agent" | "claude-agent" | "claude-user" | "claude-searchbot" | "claudebot" | "claude-web" | "anthropic-ai" | "google-agent" | "google-notebooklm" | "gemini-deep-research" | "google-cloudvertexbot" | "perplexity-user" | "perplexitybot" | "meta-externalfetcher" | "meta-externalagent" | "meta-webindexer" | "amzn-user" | "amzn-searchbot" | "amazonbot" | "mistralai-user" | "duckassistbot" | "bytespider" | "ccbot" | "youbot" | "diffbot" | "cohere-ai" | "timpibot" | "omgili" | "imagesiftbot" | "ai2bot" | "browserbase";
+                ai_agent?: "gptbot" | "oai-searchbot" | "chatgpt-user" | "chatgpt-agent" | "claude-agent" | "claude-user" | "claude-searchbot" | "claudebot" | "claude-web" | "anthropic-ai" | "google-agent" | "google-notebooklm" | "gemini-deep-research" | "google-cloudvertexbot" | "perplexity-user" | "perplexitybot" | "meta-externalfetcher" | "meta-externalagent" | "meta-webindexer" | "amzn-user" | "amzn-searchbot" | "amazonbot" | "mistralai-user" | "duckassistbot" | "bytespider" | "ccbot" | "youbot" | "diffbot" | "cohere-ai" | "timpibot" | "omgili" | "imagesiftbot" | "ai2bot" | "browserbase" | "anchor-browser";
                 /** @description An AI agent's provider identifier, such as openai or anthropic */
-                ai_provider?: "openai" | "anthropic" | "google" | "perplexity" | "meta" | "amazon" | "mistral-ai" | "duckduckgo" | "bytedance" | "common-crawl" | "you-com" | "diffbot" | "cohere" | "timpi" | "webz-io" | "imagesift" | "allen-institute-for-ai" | "browserbase";
+                ai_provider?: "openai" | "anthropic" | "google" | "perplexity" | "meta" | "amazon" | "mistral-ai" | "duckduckgo" | "bytedance" | "common-crawl" | "you-com" | "diffbot" | "cohere" | "timpi" | "webz-io" | "imagesift" | "allen-institute-for-ai" | "browserbase" | "anchor-browser";
                 /** @description training, search, user_fetch or agent */
                 ai_purpose?: "training" | "search" | "user_fetch" | "agent";
             };

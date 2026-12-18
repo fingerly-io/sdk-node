@@ -326,6 +326,7 @@ export const AIAgentId = {
   Imagesiftbot: "imagesiftbot",
   Ai2bot: "ai2bot",
   Browserbase: "browserbase",
+  AnchorBrowser: "anchor-browser",
 } as const;
 /** One of the agents in {@link AIAgentId}. */
 export type AIAgentId = (typeof AIAgentId)[keyof typeof AIAgentId];
@@ -357,6 +358,7 @@ export const AIProvider = {
   Imagesift: "imagesift",
   AllenInstituteForAi: "allen-institute-for-ai",
   Browserbase: "browserbase",
+  AnchorBrowser: "anchor-browser",
 } as const;
 /** One of the providers in {@link AIProvider}. */
 export type AIProvider = (typeof AIProvider)[keyof typeof AIProvider];

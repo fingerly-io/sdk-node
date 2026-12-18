@@ -358,6 +358,7 @@ describe("enum constants", () => {
       "imagesiftbot",
       "ai2bot",
       "browserbase",
+      "anchor-browser",
     ]);
     expect(Object.values(AIProvider)).toEqual([
       "openai",
@@ -378,6 +379,7 @@ describe("enum constants", () => {
       "imagesift",
       "allen-institute-for-ai",
       "browserbase",
+      "anchor-browser",
     ]);
     expect(Object.values(AIPurpose)).toEqual([
       "training",
