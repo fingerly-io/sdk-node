@@ -155,6 +155,7 @@ export class EventsClient {
     if (query.visitor !== undefined) params.set("visitor", query.visitor);
     if (query.level !== undefined) params.set("level", query.level);
     if (query.kind !== undefined) params.set("kind", query.kind);
+    if (query.aiAgent !== undefined) params.set("ai_agent", query.aiAgent);
     if (query.aiProvider !== undefined)
       params.set("ai_provider", query.aiProvider);
     if (query.aiPurpose !== undefined)

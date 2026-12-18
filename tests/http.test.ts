@@ -180,8 +180,10 @@ describe("reading one event", () => {
   });
   it("refuses an AI agent that is not what AIAgent declares, on get and list", async () => {
     const agent = {
+      id: "gptbot",
       name: "GPTBot",
-      provider: "OpenAI",
+      provider: "openai",
+      provider_name: "OpenAI",
       purpose: "training",
       runtime: "provider_cloud",
       declared: true,
@@ -194,6 +196,9 @@ describe("reading one event", () => {
       "GPTBot",
       [],
       { ...agent, name: null },
+      { ...agent, id: 7 },
+      { ...agent, provider: ["openai"] },
+      { ...agent, provider_name: undefined },
       { ...agent, declared: "true" },
       { ...agent, verification: null },
       { ...agent, verification: { method: "ip_list" } },
@@ -213,7 +218,13 @@ describe("reading one event", () => {
     // An ai of null reads as absent; open values and extra fields pass.
     const absent = await respond({ ...event, ai: null }).get("id");
     expect("ai" in absent).toBe(false);
-    const open = { ...agent, purpose: "quantum", colour: "blue" };
+    const open = {
+      ...agent,
+      id: "not-yet-an-agent",
+      provider: "not-yet-a-provider",
+      purpose: "quantum",
+      colour: "blue",
+    };
     expect((await respond({ ...event, ai: open }).get("id")).ai).toEqual(open);
   });
   it("makes exactly one request and never retries, whatever comes back", async () => {

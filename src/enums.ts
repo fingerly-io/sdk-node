@@ -6,6 +6,7 @@
  * `event.suspect_level === "high"` both type-check. Member names are the
  * value in PascalCase, word by word: `fingerprint_suppressed` is
  * `Signal.FingerprintSuppressed`, `vpn_os_mismatch` is `Signal.VpnOsMismatch`.
+ * A `-` breaks words the same way: `chatgpt-agent` is `AIAgentId.ChatgptAgent`.
  *
  * The fields that carry these values are typed with the open form
  * (`SuspectLevel | (string & {})`), so a value a newer server adds still
@@ -280,6 +281,85 @@ export const VisitorKind = {
 } as const;
 /** One of the kinds in {@link VisitorKind}. */
 export type VisitorKind = (typeof VisitorKind)[keyof typeof VisitorKind];
+
+/**
+ * An AI agent's `id`: which agent it is, such as `chatgpt-agent`.
+ *
+ * Compare `ai.id` with these, never `ai.name`, which is display text. The id
+ * names the agent the request claims to be, so a decision to let an agent in
+ * also checks that `ai.verification.result` is `AIVerificationResult.Pass`.
+ * Member names capitalise each word of the id: `chatgpt-agent` is
+ * `AIAgentId.ChatgptAgent`, `gptbot` is `AIAgentId.Gptbot`.
+ */
+export const AIAgentId = {
+  Gptbot: "gptbot",
+  OaiSearchbot: "oai-searchbot",
+  ChatgptUser: "chatgpt-user",
+  ChatgptAgent: "chatgpt-agent",
+  ClaudeAgent: "claude-agent",
+  ClaudeUser: "claude-user",
+  ClaudeSearchbot: "claude-searchbot",
+  Claudebot: "claudebot",
+  ClaudeWeb: "claude-web",
+  AnthropicAi: "anthropic-ai",
+  GoogleAgent: "google-agent",
+  GoogleNotebooklm: "google-notebooklm",
+  GeminiDeepResearch: "gemini-deep-research",
+  GoogleCloudvertexbot: "google-cloudvertexbot",
+  PerplexityUser: "perplexity-user",
+  Perplexitybot: "perplexitybot",
+  MetaExternalfetcher: "meta-externalfetcher",
+  MetaExternalagent: "meta-externalagent",
+  MetaWebindexer: "meta-webindexer",
+  AmznUser: "amzn-user",
+  AmznSearchbot: "amzn-searchbot",
+  Amazonbot: "amazonbot",
+  MistralaiUser: "mistralai-user",
+  Duckassistbot: "duckassistbot",
+  Bytespider: "bytespider",
+  Ccbot: "ccbot",
+  Youbot: "youbot",
+  Diffbot: "diffbot",
+  CohereAi: "cohere-ai",
+  Timpibot: "timpibot",
+  Omgili: "omgili",
+  Imagesiftbot: "imagesiftbot",
+  Ai2bot: "ai2bot",
+  Browserbase: "browserbase",
+} as const;
+/** One of the agents in {@link AIAgentId}. */
+export type AIAgentId = (typeof AIAgentId)[keyof typeof AIAgentId];
+
+/**
+ * An AI agent's `provider`: the operator behind it, such as `openai`.
+ *
+ * Compare `ai.provider` with these, never `ai.provider_name`, which is display
+ * text. Like `ai.id`, it names a claim; check `ai.verification.result` before
+ * trusting it. Member names capitalise each word: `mistral-ai` is
+ * `AIProvider.MistralAi`.
+ */
+export const AIProvider = {
+  Openai: "openai",
+  Anthropic: "anthropic",
+  Google: "google",
+  Perplexity: "perplexity",
+  Meta: "meta",
+  Amazon: "amazon",
+  MistralAi: "mistral-ai",
+  Duckduckgo: "duckduckgo",
+  Bytedance: "bytedance",
+  CommonCrawl: "common-crawl",
+  YouCom: "you-com",
+  Diffbot: "diffbot",
+  Cohere: "cohere",
+  Timpi: "timpi",
+  WebzIo: "webz-io",
+  Imagesift: "imagesift",
+  AllenInstituteForAi: "allen-institute-for-ai",
+  Browserbase: "browserbase",
+} as const;
+/** One of the providers in {@link AIProvider}. */
+export type AIProvider = (typeof AIProvider)[keyof typeof AIProvider];
 
 /**
  * An AI agent's `purpose`: what its operator says the traffic is for.

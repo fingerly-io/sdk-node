@@ -1,5 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  AIAgentId,
+  AIProvider,
   AIPurpose,
   AIRuntime,
   AIVerificationMethod,
@@ -154,6 +156,8 @@ const memberName = (value: string) =>
 const sorted = (values: Iterable<string>) => [...new Set(values)].sort();
 
 const constants: Record<string, Record<string, string>> = {
+  AIAgentId,
+  AIProvider,
   AIPurpose,
   AIRuntime,
   AIVerificationMethod,
@@ -319,6 +323,62 @@ describe("enum constants", () => {
       "search_crawler",
       "unknown",
     ]);
+    expect(Object.values(AIAgentId)).toEqual([
+      "gptbot",
+      "oai-searchbot",
+      "chatgpt-user",
+      "chatgpt-agent",
+      "claude-agent",
+      "claude-user",
+      "claude-searchbot",
+      "claudebot",
+      "claude-web",
+      "anthropic-ai",
+      "google-agent",
+      "google-notebooklm",
+      "gemini-deep-research",
+      "google-cloudvertexbot",
+      "perplexity-user",
+      "perplexitybot",
+      "meta-externalfetcher",
+      "meta-externalagent",
+      "meta-webindexer",
+      "amzn-user",
+      "amzn-searchbot",
+      "amazonbot",
+      "mistralai-user",
+      "duckassistbot",
+      "bytespider",
+      "ccbot",
+      "youbot",
+      "diffbot",
+      "cohere-ai",
+      "timpibot",
+      "omgili",
+      "imagesiftbot",
+      "ai2bot",
+      "browserbase",
+    ]);
+    expect(Object.values(AIProvider)).toEqual([
+      "openai",
+      "anthropic",
+      "google",
+      "perplexity",
+      "meta",
+      "amazon",
+      "mistral-ai",
+      "duckduckgo",
+      "bytedance",
+      "common-crawl",
+      "you-com",
+      "diffbot",
+      "cohere",
+      "timpi",
+      "webz-io",
+      "imagesift",
+      "allen-institute-for-ai",
+      "browserbase",
+    ]);
     expect(Object.values(AIPurpose)).toEqual([
       "training",
       "search",
@@ -400,6 +460,12 @@ describe("enum types", () => {
     expectTypeOf<EventListOptions["kind"]>().toEqualTypeOf<
       VisitorKind | undefined
     >();
+    expectTypeOf<EventListOptions["aiAgent"]>().toEqualTypeOf<
+      AIAgentId | undefined
+    >();
+    expectTypeOf<EventListOptions["aiProvider"]>().toEqualTypeOf<
+      AIProvider | undefined
+    >();
     expectTypeOf<EventListOptions["aiPurpose"]>().toEqualTypeOf<
       AIPurpose | undefined
     >();
@@ -431,6 +497,16 @@ describe("enum types", () => {
       VisitorKind | (string & {}) | undefined
     >();
     expectTypeOf<Event["ai"]>().toEqualTypeOf<AIAgent | undefined>();
+    expectTypeOf<AIAgent["id"]>().toEqualTypeOf<
+      AIAgentId | (string & {}) | undefined
+    >();
+    expectTypeOf<AIAgent["provider"]>().toEqualTypeOf<
+      AIProvider | (string & {}) | undefined
+    >();
+    expectTypeOf<AIAgent["name"]>().toEqualTypeOf<string>();
+    expectTypeOf<AIAgent["provider_name"]>().toEqualTypeOf<string>();
+    expectTypeOf(AIAgentId.ChatgptAgent).toEqualTypeOf<"chatgpt-agent">();
+    expectTypeOf(AIProvider.Openai).toEqualTypeOf<"openai">();
     expectTypeOf<AIAgent["purpose"]>().toEqualTypeOf<
       AIPurpose | (string & {})
     >();

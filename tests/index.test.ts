@@ -2,6 +2,8 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
+  AIAgentId,
+  AIProvider,
   AIPurpose,
   VisitorKind,
   createProxy,
@@ -223,11 +225,12 @@ describe("event client", () => {
     });
     await client.events.list({
       kind: VisitorKind.AiBot,
-      aiProvider: "OpenAI",
-      aiPurpose: AIPurpose.UserFetch,
+      aiAgent: AIAgentId.ChatgptAgent,
+      aiProvider: AIProvider.Openai,
+      aiPurpose: AIPurpose.Agent,
     });
     expect(seen?.url).toBe(
-      "https://fingerly.test/api/v1/events?kind=ai_bot&ai_provider=OpenAI&ai_purpose=user_fetch",
+      "https://fingerly.test/api/v1/events?kind=ai_bot&ai_agent=chatgpt-agent&ai_provider=openai&ai_purpose=agent",
     );
   });
 });

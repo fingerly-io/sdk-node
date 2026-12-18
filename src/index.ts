@@ -20,6 +20,8 @@ export {
 } from "./errors.js";
 export type { APIErrorMetadata } from "./errors.js";
 export {
+  AIAgentId,
+  AIProvider,
   AIPurpose,
   AIRuntime,
   AIVerificationMethod,

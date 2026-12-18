@@ -29,15 +29,28 @@ export function callHook<T>(hook: (value: T) => void, value: T): void {
 
 /**
  * An `ai` object as {@link AIAgent} declares it, copied field by field, or
- * null when a field is missing or of the wrong type. Values stay open: an
- * unknown purpose or method is kept as the string it is.
+ * null when a required field is missing or a field is of the wrong type.
+ * `id` and `provider` are optional (an undeclared agent has neither) and are
+ * copied only when present. Values stay open: an unknown id, provider,
+ * purpose or method is kept as the string it is.
  */
 export function decodeAIAgent(value: unknown): AIAgent | null {
   if (!isObject(value)) return null;
-  const { name, provider, purpose, runtime, declared, verification } = value;
+  const {
+    id,
+    name,
+    provider,
+    provider_name,
+    purpose,
+    runtime,
+    declared,
+    verification,
+  } = value;
   if (
+    !optionalString(id) ||
     typeof name !== "string" ||
-    typeof provider !== "string" ||
+    !optionalString(provider) ||
+    typeof provider_name !== "string" ||
     typeof purpose !== "string" ||
     typeof runtime !== "string" ||
     typeof declared !== "boolean" ||
@@ -47,13 +60,20 @@ export function decodeAIAgent(value: unknown): AIAgent | null {
   )
     return null;
   return {
+    ...(typeof id === "string" ? { id } : {}),
     name,
-    provider,
+    ...(typeof provider === "string" ? { provider } : {}),
+    provider_name,
     purpose,
     runtime,
     declared,
     verification: { method: verification.method, result: verification.result },
   };
+}
+
+/** True for a string, or for a field that is absent (undefined or null). */
+function optionalString(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "string";
 }
 
 /**

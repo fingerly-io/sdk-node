@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import {
+  AIAgentId,
+  AIProvider,
   AIPurpose,
   AIRuntime,
   AIVerificationMethod,
@@ -27,6 +29,26 @@ const fixtures = JSON.parse(
 const ajv = new Ajv2020({ strict: false });
 addFormats(ajv);
 ajv.addSchema(spec, "fingerly");
+
+describe("AI agent constants", () => {
+  const ai = spec.components.schemas.AIAgentOut.properties;
+
+  it("AIAgentId equals the contract's agent identifiers, in order", () => {
+    expect(Object.values(AIAgentId)).toEqual(ai.id.enum);
+  });
+
+  it("AIProvider equals the contract's provider identifiers, in order", () => {
+    expect(Object.values(AIProvider)).toEqual(ai.provider.enum);
+  });
+
+  it("the events filters take the same identifiers", () => {
+    const params = spec.paths["/api/v1/events"].get.parameters;
+    const values = (name: string) =>
+      params.find((p: { name: string }) => p.name === name).schema.enum;
+    expect(values("ai_agent")).toEqual(Object.values(AIAgentId));
+    expect(values("ai_provider")).toEqual(Object.values(AIProvider));
+  });
+});
 
 describe("server-owned contract fixtures", () => {
   for (const fixture of fixtures.responses)
@@ -183,13 +205,63 @@ describe("server-owned contract fixtures", () => {
     const event = await client.events.get("id");
     expect(event.visitor_kind).toBe(VisitorKind.AiBot);
     const ai: AIAgent | undefined = event.ai;
+    expect(ai?.id).toBe(AIAgentId.ChatgptUser);
     expect(ai?.name).toBe("ChatGPT-User");
-    expect(ai?.provider).toBe("OpenAI");
+    expect(ai?.provider).toBe(AIProvider.Openai);
+    expect(ai?.provider_name).toBe("OpenAI");
     expect(ai?.purpose).toBe(AIPurpose.UserFetch);
     expect(ai?.runtime).toBe(AIRuntime.ProviderCloud);
     expect(ai?.declared).toBe(true);
     expect(ai?.verification.method).toBe(AIVerificationMethod.None);
     expect(ai?.verification.result).toBe(AIVerificationResult.NotAttempted);
+  });
+
+  it("decodes an undeclared AI agent, without id and provider", async () => {
+    const fixture = fixtures.responses.find(
+      (f: { name: string }) => f.name === "ai_agent",
+    );
+    const body = structuredClone(fixture.body);
+    delete body.ai.id;
+    delete body.ai.provider;
+    body.ai.declared = false;
+    const client = load({
+      secretKey: "fly_sk_development_contract",
+      fetchImpl: async () => Response.json(body),
+    });
+    const event = await client.events.get("id");
+    expect(event.ai).toBeDefined();
+    expect(event.ai).not.toHaveProperty("id");
+    expect(event.ai).not.toHaveProperty("provider");
+    expect(event.ai?.name).toBe("ChatGPT-User");
+    expect(event.ai?.provider_name).toBe("OpenAI");
+    expect(event.ai?.declared).toBe(false);
+
+    const sightings = load({
+      secretKey: "fly_sk_development_contract",
+      fetchImpl: async () =>
+        Response.json({
+          rules_version: "r1",
+          items: [{ ttl: 60, visitor_kind: "ai_bot", ai: body.ai }],
+        }),
+    });
+    const answer = await sightings.agents.sightings([
+      { user_agent: "", client_ip: "198.51.100.1" },
+    ]);
+    expect(answer.items[0]?.ai).toEqual(body.ai);
+    expect(answer.items[0]?.ai).not.toHaveProperty("provider");
+  });
+
+  it("refuses an AI agent without provider_name", async () => {
+    const fixture = fixtures.responses.find(
+      (f: { name: string }) => f.name === "ai_agent",
+    );
+    const body = structuredClone(fixture.body);
+    delete body.ai.provider_name;
+    const client = load({
+      secretKey: "fly_sk_development_contract",
+      fetchImpl: async () => Response.json(body),
+    });
+    await expect(client.events.get("id")).rejects.toThrow();
   });
 
   it("leaves ai absent on an event that is not an AI agent", async () => {

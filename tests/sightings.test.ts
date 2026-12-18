@@ -470,6 +470,16 @@ describe("the answer cache", () => {
         ai: { ...agent, verification: null },
       },
       "ai-string": { ttl: 60, visitor_kind: VisitorKind.AiBot, ai: "GPTBot" },
+      "id-number": {
+        ttl: 60,
+        visitor_kind: VisitorKind.AiBot,
+        ai: { ...agent, id: 7 },
+      },
+      "provider-name-missing": {
+        ttl: 60,
+        visitor_kind: VisitorKind.AiBot,
+        ai: { ...agent, provider_name: undefined },
+      },
       "declared-string": {
         ttl: 60,
         visitor_kind: VisitorKind.AiBot,
@@ -512,6 +522,8 @@ describe("the answer cache", () => {
       "null-ai-fields",
       "null-verification",
       "ai-string",
+      "id-number",
+      "provider-name-missing",
       "declared-string",
       "agent-number",
       "ttl-string",

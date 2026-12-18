@@ -1,6 +1,8 @@
 import type { components } from "./generated/contract.js";
 
 import type {
+  AIAgentId,
+  AIProvider,
   AIPurpose,
   AIRuntime,
   AIVerificationMethod,
@@ -131,12 +133,34 @@ export interface AIVerification {
  * `AIVerificationResult.NotAttempted` with method `AIVerificationMethod.None`
  * (the operator publishes nothing to check against, or it could not be
  * checked; the name is then only the client's claim).
+ *
+ * Code compares `id` and `provider` with {@link AIAgentId} and
+ * {@link AIProvider}; `name` and `provider_name` are display text that can
+ * change. `id` names the agent the request claims to be, so a decision to let
+ * an agent in also checks that `verification.result` is
+ * `AIVerificationResult.Pass`.
  */
 export interface AIAgent {
-  /** The agent as its operator names it, such as `ChatGPT-User`. */
+  /**
+   * The agent's fixed identifier, such as `AIAgentId.ChatgptAgent`
+   * (`chatgpt-agent`): the value to compare. Present when `declared` is true.
+   */
+  id?: AIAgentId | (string & {});
+  /**
+   * The agent as its operator names it, such as `ChatGPT agent`. Display
+   * text: compare `id` instead.
+   */
   name: string;
-  /** The company that operates it, such as `OpenAI`. An open string. */
-  provider: string;
+  /**
+   * The fixed identifier of the company that operates it, such as
+   * `AIProvider.Openai` (`openai`). Present when `declared` is true.
+   */
+  provider?: AIProvider | (string & {});
+  /**
+   * The company's name as it writes it, such as `OpenAI`. Display text:
+   * compare `provider` instead.
+   */
+  provider_name: string;
   purpose: AIPurpose | (string & {});
   runtime: AIRuntime | (string & {});
   /** True when the agent named itself, in its user agent or a signature. */
@@ -305,10 +329,15 @@ export interface EventListOptions {
   /** Restrict to one visitor kind, such as `VisitorKind.AiBot`. */
   kind?: VisitorKind;
   /**
-   * Restrict to one AI agent operator, exactly as events name it (case
-   * sensitive), such as `OpenAI`.
+   * Restrict to one AI agent, by identifier, such as
+   * `AIAgentId.ChatgptAgent`. With `aiProvider`, both must match.
    */
-  aiProvider?: string;
+  aiAgent?: AIAgentId;
+  /**
+   * Restrict to one AI agent operator, by provider identifier, such as
+   * `AIProvider.Openai` (`openai`), not the display name.
+   */
+  aiProvider?: AIProvider;
   /** Restrict to one AI agent purpose, such as `AIPurpose.UserFetch`. */
   aiPurpose?: AIPurpose;
   /** Caller cancellation. */
