@@ -10,9 +10,9 @@ export interface paths {
         put?: never;
         /**
          * Report the requests your server served
-         * @description Reports up to 200 requests your server served, as raw input, and answers what sent each one: `visitor_kind`, the agent's name and, for an AI agent, the `ai` object with how its claim was checked. AI crawlers and fetchers that never run a page's JavaScript are seen only this way.
+         * @description Reports up to 200 requests your server served, as raw input, and answers what sent each one: `visitor_kind`, the agent's name and, for an AI agent, the `ai` object with whether its claim was confirmed. AI crawlers and fetchers that never run a page's JavaScript are seen only this way.
          *
-         *     Free, and never part of the identification count. Each answer carries a `ttl`: the seconds it may be reused for the exact same user agent, address and Signature-Agent, so a server SDK reports a repeat request as a `count` on its next call rather than asking again. A signed request has a `ttl` of 0. When `rules_version` changes, drop every remembered answer.
+         *     Free, and never part of the identification count. Each answer carries a `ttl`: the seconds it may be reused for the exact same user agent, address and Signature-Agent, so a server SDK reports a repeat request as a `count` on its next call rather than asking again. A request carrying Signature and Signature-Input has a `ttl` of 0. When `rules_version` changes, drop every remembered answer.
          *
          *     Calls are limited per key and per server address, and items per organization per day; a refused call answers `429` with `Retry-After` and `Fingerly-RateLimit-Scope`, and a server SDK then treats its requests as unchecked and serves them as usual.
          */
@@ -897,7 +897,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AIAgentOut: {
-            /** @description True when the agent named itself, in its user agent or a signature */
+            /** @description True when the agent named itself */
             declared: boolean;
             /**
              * @description The agent's fixed identifier, such as gptbot or chatgpt-agent: the value to compare against, through your SDK's AI agent constants. Present when declared is true. It names a claim: check verification.result before trusting it. New values can be added within API v1, so accept values not listed here.
@@ -928,7 +928,7 @@ export interface components {
         };
         AIVerificationOut: {
             /**
-             * @description signature (a signed request), ip_list (the operator's published address ranges), reverse_dns (a reverse lookup confirmed forward) or none. New values can be added within API v1, so accept values not listed here.
+             * @description Which check confirmed the claim: signature, ip_list, reverse_dns, or none when it could not be confirmed. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
             method: "signature" | "ip_list" | "reverse_dns" | "none";
@@ -962,11 +962,11 @@ export interface components {
         AgentSightingOut: {
             /** @description The agent's name where the server knows it, such as GPTBot or Googlebot. Absent for a person's browser */
             agent?: string;
-            /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and how far its claim was checked */
+            /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed */
             ai?: components["schemas"]["AIAgentOut"] | null;
             /**
              * Format: int64
-             * @description Seconds this answer may be reused for the exact same user agent, address and Signature-Agent; 0 for a signed request, which is checked every time, and for a request the server could not use
+             * @description Seconds this answer may be reused for the exact same user agent, address and Signature-Agent; 0 for a request carrying Signature and Signature-Input, and for a request the server could not use
              */
             ttl: number;
             /**
@@ -1111,7 +1111,7 @@ export interface components {
             agent?: string;
             /** @description The browser's major version */
             agent_version?: string;
-            /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and how far its claim was checked */
+            /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed */
             ai?: components["schemas"]["AIAgentOut"] | null;
             /**
              * @description New values can be added within API v1, so accept values not listed here.
@@ -1263,7 +1263,7 @@ export interface components {
             v?: number;
         };
         IdentifyOut: {
-            /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and how far its claim was checked. Only answered to a secret key called directly */
+            /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed. Only answered to a secret key called directly */
             ai?: components["schemas"]["AIAgentOut"] | null;
             /** @description Native only, present whenever attest was sent: the key_id the server evaluated, copied from attest.key_id */
             attest_key_id?: string;
@@ -1550,7 +1550,7 @@ export interface components {
             agent?: string;
             /** @description The browser's major version */
             agent_version?: string;
-            /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and how far its claim was checked */
+            /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed */
             ai?: components["schemas"]["AIAgentOut"] | null;
             /**
              * @description New values can be added within API v1, so accept values not listed here.
