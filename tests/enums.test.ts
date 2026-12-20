@@ -12,6 +12,8 @@ import {
   AttestationStatus,
   BillingStatus,
   Browser,
+  CheckReason,
+  CheckResult,
   Confidence,
   DeviceCheckErrorCode,
   DeviceKind,
@@ -166,6 +168,8 @@ const constants: Record<string, Record<string, string>> = {
   AttestSkippedReason,
   AttestationState,
   AttestationStatus,
+  CheckReason,
+  CheckResult,
   Confidence,
   DeviceCheckErrorCode,
   DeviceKind,
@@ -198,6 +202,17 @@ describe("enum constants", () => {
   it("matches the server's other closed sets", () => {
     expect(Object.values(SuspectLevel)).toEqual(["low", "medium", "high"]);
     expect(Object.values(Confidence)).toEqual(["low", "medium", "high"]);
+    expect(Object.values(CheckResult)).toEqual([
+      "found",
+      "not_found",
+      "not_checked",
+    ]);
+    expect(Object.values(CheckReason)).toEqual([
+      "no_history",
+      "learning",
+      "not_in_report",
+      "not_supported",
+    ]);
     expect(Object.values(AttestationState)).toEqual([
       "attested",
       "not_attested",
@@ -358,6 +373,7 @@ describe("enum constants", () => {
       "imagesiftbot",
       "ai2bot",
       "browserbase",
+      "anchor-browser",
     ]);
     expect(Object.values(AIProvider)).toEqual([
       "openai",
@@ -378,6 +394,7 @@ describe("enum constants", () => {
       "imagesift",
       "allen-institute-for-ai",
       "browserbase",
+      "anchor-browser",
     ]);
     expect(Object.values(AIPurpose)).toEqual([
       "training",

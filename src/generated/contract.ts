@@ -903,14 +903,14 @@ export interface components {
              * @description The agent's fixed identifier, such as gptbot or chatgpt-agent: the value to compare against, through your SDK's AI agent constants. Present when declared is true. It names a claim: check verification.result before trusting it. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            id?: "gptbot" | "oai-searchbot" | "chatgpt-user" | "chatgpt-agent" | "claude-agent" | "claude-user" | "claude-searchbot" | "claudebot" | "claude-web" | "anthropic-ai" | "google-agent" | "google-notebooklm" | "gemini-deep-research" | "google-cloudvertexbot" | "perplexity-user" | "perplexitybot" | "meta-externalfetcher" | "meta-externalagent" | "meta-webindexer" | "amzn-user" | "amzn-searchbot" | "amazonbot" | "mistralai-user" | "duckassistbot" | "bytespider" | "ccbot" | "youbot" | "diffbot" | "cohere-ai" | "timpibot" | "omgili" | "imagesiftbot" | "ai2bot" | "browserbase";
+            id?: "gptbot" | "oai-searchbot" | "chatgpt-user" | "chatgpt-agent" | "claude-agent" | "claude-user" | "claude-searchbot" | "claudebot" | "claude-web" | "anthropic-ai" | "google-agent" | "google-notebooklm" | "gemini-deep-research" | "google-cloudvertexbot" | "perplexity-user" | "perplexitybot" | "meta-externalfetcher" | "meta-externalagent" | "meta-webindexer" | "amzn-user" | "amzn-searchbot" | "amazonbot" | "mistralai-user" | "duckassistbot" | "bytespider" | "ccbot" | "youbot" | "diffbot" | "cohere-ai" | "timpibot" | "omgili" | "imagesiftbot" | "ai2bot" | "browserbase" | "anchor-browser";
             /** @description The agent's name as its operator writes it, such as GPTBot or ChatGPT agent. Display text that can change: compare id instead */
             name: string;
             /**
              * @description The fixed identifier of the company that operates the agent, such as openai, anthropic or google. Present when declared is true. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            provider?: "openai" | "anthropic" | "google" | "perplexity" | "meta" | "amazon" | "mistral-ai" | "duckduckgo" | "bytedance" | "common-crawl" | "you-com" | "diffbot" | "cohere" | "timpi" | "webz-io" | "imagesift" | "allen-institute-for-ai" | "browserbase";
+            provider?: "openai" | "anthropic" | "google" | "perplexity" | "meta" | "amazon" | "mistral-ai" | "duckduckgo" | "bytedance" | "common-crawl" | "you-com" | "diffbot" | "cohere" | "timpi" | "webz-io" | "imagesift" | "allen-institute-for-ai" | "browserbase" | "anchor-browser";
             /** @description The company's name as it writes it, such as OpenAI. Display text: compare provider instead */
             provider_name: string;
             /**
@@ -1074,6 +1074,96 @@ export interface components {
         AttestationCredentialsOut: {
             credentials: components["schemas"]["AttestationCredentialOut"][];
         };
+        CheckOut: {
+            /**
+             * @description When result is found: low, medium or high, the strongest among the group's triggers. New values can be added within API v1, so accept values not listed here.
+             * @enum {string}
+             */
+            confidence?: "low" | "medium" | "high";
+            /** @description When result is not_found: some of the group's checks could not run on this event */
+            partial?: boolean;
+            /** @description When result is not_checked: no_history, learning, not_in_report or not_supported. New reasons may be added, so accept values not listed here */
+            reason?: string;
+            /**
+             * @description found, not_found or not_checked. not_found means checked and not found; it does not mean proven absent. New values can be added within API v1, so accept values not listed here.
+             * @enum {string}
+             */
+            result: "found" | "not_found" | "not_checked";
+        };
+        ChecksOut: {
+            /** @description Active call */
+            active_call?: components["schemas"]["CheckOut"] | null;
+            /** @description Android emulator */
+            android_emulator?: components["schemas"]["CheckOut"] | null;
+            /** @description Attestation failed */
+            attestation_failed?: components["schemas"]["CheckOut"] | null;
+            /** @description Attestation missing */
+            attestation_missing?: components["schemas"]["CheckOut"] | null;
+            /** @description Bootloader unlocked */
+            bootloader_unlocked?: components["schemas"]["CheckOut"] | null;
+            /** @description Bot */
+            bot?: components["schemas"]["CheckOut"] | null;
+            /** @description Browser tampering */
+            browser_tampering?: components["schemas"]["CheckOut"] | null;
+            /** @description Cloned app */
+            cloned_app?: components["schemas"]["CheckOut"] | null;
+            /** @description Custom root CA */
+            custom_root_ca?: components["schemas"]["CheckOut"] | null;
+            /** @description Datacenter proxy */
+            datacenter_proxy?: components["schemas"]["CheckOut"] | null;
+            /** @description Developer tools */
+            developer_tools?: components["schemas"]["CheckOut"] | null;
+            /** @description Device farm */
+            device_farm?: components["schemas"]["CheckOut"] | null;
+            /** @description Device inconsistent */
+            device_inconsistent?: components["schemas"]["CheckOut"] | null;
+            /** @description In-app web view */
+            embedded_web_view?: components["schemas"]["CheckOut"] | null;
+            /** @description Fingerprint suppressed */
+            fingerprint_suppressed?: components["schemas"]["CheckOut"] | null;
+            /** @description Frida detected */
+            frida_detected?: components["schemas"]["CheckOut"] | null;
+            /** @description High activity */
+            high_activity?: components["schemas"]["CheckOut"] | null;
+            /** @description Identity obfuscated */
+            identity_obfuscated?: components["schemas"]["CheckOut"] | null;
+            /** @description Incognito mode */
+            incognito_mode?: components["schemas"]["CheckOut"] | null;
+            /** @description iOS simulator */
+            ios_simulator?: components["schemas"]["CheckOut"] | null;
+            /** @description IP blocklist */
+            ip_blocklist?: components["schemas"]["CheckOut"] | null;
+            /** @description IP reputation */
+            ip_reputation?: components["schemas"]["CheckOut"] | null;
+            /** @description Jailbroken device */
+            jailbroken_device?: components["schemas"]["CheckOut"] | null;
+            /** @description Location spoofing */
+            location_spoofing?: components["schemas"]["CheckOut"] | null;
+            /** @description MITM attack */
+            mitm_attack?: components["schemas"]["CheckOut"] | null;
+            /** @description Network anomaly */
+            network_anomaly?: components["schemas"]["CheckOut"] | null;
+            /** @description Privacy settings */
+            privacy_settings?: components["schemas"]["CheckOut"] | null;
+            /** @description Private profile */
+            private_profile?: components["schemas"]["CheckOut"] | null;
+            /** @description Remote control */
+            remote_control?: components["schemas"]["CheckOut"] | null;
+            /** @description Report incomplete */
+            report_incomplete?: components["schemas"]["CheckOut"] | null;
+            /** @description Residential proxy */
+            residential_proxy?: components["schemas"]["CheckOut"] | null;
+            /** @description Rooted device */
+            rooted_device?: components["schemas"]["CheckOut"] | null;
+            /** @description Secondary user profile */
+            secondary_user_profile?: components["schemas"]["CheckOut"] | null;
+            /** @description Tor exit node */
+            tor?: components["schemas"]["CheckOut"] | null;
+            /** @description Virtual machine */
+            virtual_machine?: components["schemas"]["CheckOut"] | null;
+            /** @description VPN */
+            vpn?: components["schemas"]["CheckOut"] | null;
+        };
         CreatedWebhookOut: {
             endpoint: components["schemas"]["WebhookEndpointOut"];
             secret: string;
@@ -1120,6 +1210,8 @@ export interface components {
             anonymity_network?: "tor" | "relay" | "vpn" | "proxy" | "hosting";
             asn?: string;
             asn_name?: string;
+            /** @description One entry per group that applies on the platform: found, not_found or not_checked. Absent on an event that was not scored or was stored before checks existed */
+            checks?: components["schemas"]["ChecksOut"] | null;
             country_code?: string;
             country_name?: string;
             /**
@@ -1171,6 +1263,10 @@ export interface components {
             triggers: components["schemas"]["EventTriggerOut"][];
             url_host?: string;
             url_path?: string;
+            /** @description How often this visitor and this address were identified in the 5 minutes, hour and day before and including this event */
+            velocity?: components["schemas"]["VelocityOut"] | null;
+            /** @description When this visitor was first and last seen, as of this event */
+            visitor?: components["schemas"]["VisitorTimesOut"] | null;
             visitor_id: string;
             /**
              * @description New values can be added within API v1, so accept values not listed here.
@@ -1188,7 +1284,12 @@ export interface components {
              * @description New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            signal: "tor" | "ios_simulator" | "mitm_attack" | "frida_detected" | "virtual_machine" | "remote_control" | "datacenter_proxy" | "ip_blocklist" | "rooted_device" | "bootloader_unlocked" | "jailbroken_device" | "android_emulator" | "cloned_app" | "browser_tampering" | "fingerprint_suppressed" | "identity_obfuscated" | "developer_tools" | "device_farm" | "bot" | "ip_reputation" | "residential_proxy" | "privacy_settings" | "embedded_web_view" | "high_activity" | "location_spoofing" | "vpn" | "incognito_mode" | "active_call" | "attestation_missing" | "attestation_failed" | "device_inconsistent" | "report_incomplete" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "network_anomaly";
+            group?: "tor" | "ios_simulator" | "mitm_attack" | "frida_detected" | "virtual_machine" | "remote_control" | "datacenter_proxy" | "ip_blocklist" | "rooted_device" | "bootloader_unlocked" | "jailbroken_device" | "android_emulator" | "cloned_app" | "browser_tampering" | "fingerprint_suppressed" | "identity_obfuscated" | "developer_tools" | "device_farm" | "bot" | "ip_reputation" | "residential_proxy" | "privacy_settings" | "embedded_web_view" | "high_activity" | "location_spoofing" | "vpn" | "incognito_mode" | "active_call" | "attestation_missing" | "attestation_failed" | "device_inconsistent" | "report_incomplete" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "network_anomaly";
+            /**
+             * @description New values can be added within API v1, so accept values not listed here.
+             * @enum {string}
+             */
+            signal: "incognito" | "private_recurrence" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "frida" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall";
             /** Format: int32 */
             weight: number;
         };
@@ -1263,8 +1364,18 @@ export interface components {
             v?: number;
         };
         IdentifyOut: {
+            /** @description What sent the report, by name, as on the event read. Only answered to a secret key called directly */
+            agent?: string;
+            /** @description The browser's major version. Only answered to a secret key called directly */
+            agent_version?: string;
             /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed. Only answered to a secret key called directly */
             ai?: components["schemas"]["AIAgentOut"] | null;
+            /** @description Only answered to a secret key called directly */
+            anonymity_network?: string;
+            /** @description Only answered to a secret key called directly */
+            asn?: string;
+            /** @description Only answered to a secret key called directly */
+            asn_name?: string;
             /** @description Native only, present whenever attest was sent: the key_id the server evaluated, copied from attest.key_id */
             attest_key_id?: string;
             /**
@@ -1272,10 +1383,20 @@ export interface components {
              * @enum {string}
              */
             attest_key_status?: "registered" | "valid" | "rekey_required" | "rejected";
+            /** @description One entry per group that applies on the platform: found, not_found or not_checked. Only answered to a secret key called directly */
+            checks?: components["schemas"]["ChecksOut"] | null;
+            /** @description Only answered to a secret key called directly */
+            country_code?: string;
+            /** @description Only answered to a secret key called directly */
+            country_name?: string;
+            /** @description Only answered to a secret key called directly */
+            device_kind?: string;
             /** @description This submission was answered before; the verdict replays the first one */
             duplicate?: boolean;
             /** @description False when the report carried too little to identify anyone */
             identifiable: boolean;
+            /** @description The network the request came from: an IPv4 /24 or an IPv6 /40, such as 203.0.113.0/24. Only answered to a secret key called directly */
+            ip_network?: string;
             /** @description Fresh attestation challenge ticket and dynamic offer flags for the next native submission */
             next_attestation?: components["schemas"]["AttestationChallengeOut"] | null;
             /** @description Web only, when the report asked for continuity device: the device mark to keep and send as mark from now on. Absent when the mark the report carried stays valid */
@@ -1284,6 +1405,8 @@ export interface components {
             next_seal?: components["schemas"]["WebSealOut"] | null;
             /** @description Web only: a fresh freshness ticket for the next report from this page, so it needs no ticket request */
             next_ticket?: components["schemas"]["WebTicketOut"] | null;
+            /** @description The operating system, without a release. Only answered to a secret key called directly */
+            os?: string;
             /** @description Why enrichment did not happen. Only answered to a secret key; a browser or app reads it on the server-side event read */
             reason?: string;
             /** @description Identifies this submission */
@@ -1305,6 +1428,10 @@ export interface components {
             suspect_score?: number | null;
             /** @description What fired, and what each was worth. Only answered to a secret key called directly; everyone else reads them on the server-side event read, webhooks and the dashboard */
             triggers?: components["schemas"]["IdentifyTriggerOut"][];
+            /** @description How often this visitor and this address were identified in the last 5 minutes, hour and day. Only answered to a secret key called directly */
+            velocity?: components["schemas"]["VelocityOut"] | null;
+            /** @description When this visitor was first and last seen. Only answered to a secret key called directly */
+            visitor?: components["schemas"]["VisitorTimesOut"] | null;
             /**
              * Format: int32
              * @description How sure we are about visitor_id, 0 to 100
@@ -1559,6 +1686,8 @@ export interface components {
             anonymity_network?: "tor" | "relay" | "vpn" | "proxy" | "hosting";
             asn?: string;
             asn_name?: string;
+            /** @description One entry per group that applies on the platform: found, not_found or not_checked. Absent on an event that was not scored or was stored before checks existed */
+            checks?: components["schemas"]["ChecksOut"] | null;
             /**
              * Format: date-time
              * @description When the event was first consumed with POST /events/{request_id}/consume. Absent while it has not been
@@ -1617,6 +1746,10 @@ export interface components {
             triggers: components["schemas"]["EventTriggerOut"][];
             url_host?: string;
             url_path?: string;
+            /** @description How often this visitor and this address were identified in the 5 minutes, hour and day before and including this event */
+            velocity?: components["schemas"]["VelocityOut"] | null;
+            /** @description When this visitor was first and last seen, as of this event */
+            visitor?: components["schemas"]["VisitorTimesOut"] | null;
             visitor_id: string;
             /**
              * @description New values can be added within API v1, so accept values not listed here.
@@ -1802,6 +1935,24 @@ export interface components {
             /** Format: date-time */
             to: string;
         };
+        VelocityOut: {
+            /** @description Distinct countries this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 16, meaning 16 or more */
+            distinct_countries?: components["schemas"]["VelocityWindowOut"] | null;
+            /** @description Distinct networks (an IPv4 /24 or an IPv6 /40) this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 48, meaning 48 or more; can rarely be one low */
+            distinct_networks?: components["schemas"]["VelocityWindowOut"] | null;
+            /** @description Identifications of this visitor (an install, in an app) in this project, environment and platform. minutes_5 is the exact last five minutes; hours_1 and hours_24 cover at least their window and at most five minutes or an hour more */
+            events?: components["schemas"]["VelocityWindowOut"] | null;
+            /** @description Identifications from this request's address, by any visitor, in this project, environment and platform. minutes_5 covers the last five to ten minutes; hours_1 and hours_24 cover at least their window and at most five minutes or an hour more */
+            ip_events?: components["schemas"]["VelocityWindowOut"] | null;
+        };
+        VelocityWindowOut: {
+            /** Format: int32 */
+            hours_1: number;
+            /** Format: int32 */
+            hours_24: number;
+            /** Format: int32 */
+            minutes_5: number;
+        };
         VisitorErasureOut: {
             /**
              * Format: date-time
@@ -1820,6 +1971,12 @@ export interface components {
         };
         VisitorErasuresOut: {
             erasures: components["schemas"]["VisitorErasureOut"][];
+        };
+        VisitorTimesOut: {
+            /** @description When this visitor ID was created in this project, RFC 3339 UTC with milliseconds */
+            first_seen_at: string;
+            /** @description The last time this visitor was identified before this request, RFC 3339 UTC with milliseconds. Exact within the last 25 hours, otherwise to within a day. Absent for a new visitor. Visitors are per project, so a visit in another environment counts */
+            last_seen_at?: string;
         };
         WebSealOut: {
             /**
@@ -2066,9 +2223,9 @@ export interface operations {
                 /** @description human, ai_bot, automation or search_crawler */
                 kind?: "human" | "ai_bot" | "automation" | "search_crawler";
                 /** @description An AI agent's identifier, such as chatgpt-agent or gptbot */
-                ai_agent?: "gptbot" | "oai-searchbot" | "chatgpt-user" | "chatgpt-agent" | "claude-agent" | "claude-user" | "claude-searchbot" | "claudebot" | "claude-web" | "anthropic-ai" | "google-agent" | "google-notebooklm" | "gemini-deep-research" | "google-cloudvertexbot" | "perplexity-user" | "perplexitybot" | "meta-externalfetcher" | "meta-externalagent" | "meta-webindexer" | "amzn-user" | "amzn-searchbot" | "amazonbot" | "mistralai-user" | "duckassistbot" | "bytespider" | "ccbot" | "youbot" | "diffbot" | "cohere-ai" | "timpibot" | "omgili" | "imagesiftbot" | "ai2bot" | "browserbase";
+                ai_agent?: "gptbot" | "oai-searchbot" | "chatgpt-user" | "chatgpt-agent" | "claude-agent" | "claude-user" | "claude-searchbot" | "claudebot" | "claude-web" | "anthropic-ai" | "google-agent" | "google-notebooklm" | "gemini-deep-research" | "google-cloudvertexbot" | "perplexity-user" | "perplexitybot" | "meta-externalfetcher" | "meta-externalagent" | "meta-webindexer" | "amzn-user" | "amzn-searchbot" | "amazonbot" | "mistralai-user" | "duckassistbot" | "bytespider" | "ccbot" | "youbot" | "diffbot" | "cohere-ai" | "timpibot" | "omgili" | "imagesiftbot" | "ai2bot" | "browserbase" | "anchor-browser";
                 /** @description An AI agent's provider identifier, such as openai or anthropic */
-                ai_provider?: "openai" | "anthropic" | "google" | "perplexity" | "meta" | "amazon" | "mistral-ai" | "duckduckgo" | "bytedance" | "common-crawl" | "you-com" | "diffbot" | "cohere" | "timpi" | "webz-io" | "imagesift" | "allen-institute-for-ai" | "browserbase";
+                ai_provider?: "openai" | "anthropic" | "google" | "perplexity" | "meta" | "amazon" | "mistral-ai" | "duckduckgo" | "bytedance" | "common-crawl" | "you-com" | "diffbot" | "cohere" | "timpi" | "webz-io" | "imagesift" | "allen-institute-for-ai" | "browserbase" | "anchor-browser";
                 /** @description training, search, user_fetch or agent */
                 ai_purpose?: "training" | "search" | "user_fetch" | "agent";
             };

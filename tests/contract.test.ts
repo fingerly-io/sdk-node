@@ -123,14 +123,15 @@ describe("server-owned contract fixtures", () => {
       "custom_root_ca",
       "secondary_user_profile",
     ];
-    const v3Groups: SignalName[] = [
-      "attestation_failed",
-      "device_inconsistent",
-      "report_incomplete",
-      "bot",
-      "browser_tampering",
-      "custom_root_ca",
-      "secondary_user_profile",
+    // Each event trigger is one raw signal with the group it was scored under.
+    const v3Triggers: Array<{ signal: SignalName; group: SignalName }> = [
+      { signal: "attestation_failed", group: "attestation_failed" },
+      { signal: "device_inconsistent", group: "device_inconsistent" },
+      { signal: "report_incomplete", group: "report_incomplete" },
+      { signal: "fetch_metadata_missing", group: "bot" },
+      { signal: "tampering", group: "browser_tampering" },
+      { signal: "custom_root_ca", group: "custom_root_ca" },
+      { signal: "secondary_user_profile", group: "secondary_user_profile" },
     ];
     const attestation: Attestation = {
       state: "attested",
@@ -169,10 +170,8 @@ describe("server-owned contract fixtures", () => {
       sdk_version: "0.3.0",
       suspect_score: 25,
       suspect_level: "high",
-      // An event's triggers are its signal groups; the raw signals are in
-      // the document's risk report.
-      triggers: v3Groups.map((signal) => ({
-        signal,
+      triggers: v3Triggers.map((trigger) => ({
+        ...trigger,
         weight: 4,
         confidence: "high",
       })),
@@ -190,7 +189,9 @@ describe("server-owned contract fixtures", () => {
     });
     const decoded = await client.events.get(payload.request_id);
     expect(decoded.visitor_id).toBe("");
-    expect(decoded.triggers.map((t) => t.signal)).toEqual(v3Groups);
+    expect(
+      decoded.triggers.map(({ signal, group }) => ({ signal, group })),
+    ).toEqual(v3Triggers);
     expect(decoded.document?.attestation?.status).toBe("verified");
   });
 

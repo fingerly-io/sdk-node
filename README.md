@@ -32,7 +32,7 @@ Node.js 18.16 or newer. No runtime dependencies.
 **2. Install.**
 
 ```sh
-npm install @fingerly/node@^0.7.0
+npm install @fingerly/node@^0.9.0
 ```
 
 **3. Read an event.**
@@ -99,7 +99,7 @@ A 404 from `get` carries one of two codes:
 
 `suspect_score: null` means unscored and must not be treated as zero. When a submission is unidentifiable (`event.identifiable === false`, such as insufficient entropy, a genuine embedded WebView, or an unmatched high-risk Web payload), `event.visitor_id` is `""` rather than a minted identifier. There are no `deferred_token`, `deferred_signals` or `supplements` fields on `v: 3` responses.
 
-The archived `document` (`EventDocument | null`, including platform-neutral `attestation: Attestation` and `risk.triggers`) arrives moments after the event: check `has_document` rather than assuming. `EventTrigger.signal` is typed as `SignalName`, including the `v: 3` anti-spoofing and integrity signals `"attestation_failed"`, `"attestation_downgrade"`, `"device_inconsistent"`, `"report_incomplete"`, `"probe_errors"`, `"fetch_metadata_missing"`, `"web_ticket_missing"`, `"web_ticket_invalid"`, `"tampering"`, `"custom_root_ca"` and `"secondary_user_profile"`. Event `triggers` carry signal groups, such as `vpn`; `document.risk.triggers` carry the raw signals behind them, such as `vpn_public`. A native `attestation` also carries `attest_skipped` (the app's reason for sending no proof) and `downgrade` (the report named an install an attested device owns).
+The archived `document` (`EventDocument | null`, including platform-neutral `attestation: Attestation` and `risk.triggers`) arrives moments after the event: check `has_document` rather than assuming. `EventTrigger.signal` is typed as `SignalName`, including the `v: 3` anti-spoofing and integrity signals `"attestation_failed"`, `"attestation_downgrade"`, `"device_inconsistent"`, `"report_incomplete"`, `"probe_errors"`, `"fetch_metadata_missing"`, `"web_ticket_missing"`, `"web_ticket_invalid"`, `"tampering"`, `"custom_root_ca"` and `"secondary_user_profile"`. Each event trigger is one raw signal: `signal` is the signal, such as `vpn_public`, and `group` the group it was scored under, such as `vpn`, so a group with two signals that fired has two triggers. To ask whether a group fired, compare `group` or read `checks`. A native `attestation` also carries `attest_skipped` (the app's reason for sending no proof) and `downgrade` (the report named an install an attested device owns).
 
 `event.visitor_kind` says what sort of client made the request (`VisitorKind`). When it is `VisitorKind.AiBot`, `event.ai` (`AIAgent`) names the agent: `id` (`AIAgentId`, such as `AIAgentId.ChatgptAgent`, which is `"chatgpt-agent"`) and `provider` (`AIProvider`, such as `AIProvider.Openai`, which is `"openai"`), the values code compares; `name` and `provider_name`, display text such as `ChatGPT agent` and `OpenAI` that can change and is never compared; `purpose` (`AIPurpose`), `runtime` (`AIRuntime`), `declared`, and `verification` with `method` (`AIVerificationMethod`) and `result` (`AIVerificationResult`). `id` and `provider` are present when `declared` is true. They name the agent the request claims to be, so a decision to let an agent in also checks that `verification.result` is `AIVerificationResult.Pass`. On every other event `ai` is absent. `verification.result` is `AIVerificationResult.Pass` (confirmed to come from the operator it names), `AIVerificationResult.Fail` (the name is borrowed: the request did not come from that operator) or `AIVerificationResult.NotAttempted` with method `AIVerificationMethod.None` (it could not be confirmed; the name is only the client's claim). `verification.method` names which check confirmed it, such as `AIVerificationMethod.Signature` or `AIVerificationMethod.IpList`. Only clients that run the browser SDK produce events, so a crawler that does not run JavaScript never appears. `list` narrows by `kind`, `aiAgent` (an `AIAgentId`), `aiProvider` (an `AIProvider` identifier, not the display name) and `aiPurpose`, next to `visitor` and `level`; an identifier the server does not know is answered `422` with `invalid_window`:
 
@@ -120,7 +120,27 @@ for (const event of page.rows) {
 }
 ```
 
-Every closed set of values has a runtime constant with a same-named type: `Signal`, `SuspectLevel`, `Confidence`, `EventState`, `Platform`, `SdkPlatform`, `Environment`, `Browser`, `OperatingSystem`, `AnonymityNetwork`, `DeviceKind`, `VisitorKind`, `RiskSource`, `AIAgentId`, `AIProvider`, `AIPurpose`, `AIRuntime`, `AIVerificationMethod`, `AIVerificationResult`, `AttestationState`, `AttestationStatus`, `AttestSkippedReason`, `VerifyReason`, `DeviceCheckErrorCode`, `RateLimitScope`, `WebhookEventType`, `WebhookEnvironment`, `RefusalReason` (the `reason` of an `identification.refused` webhook), `BillingStatus` (the statuses of a `billing.status_changed` webhook) and `ProxyFailureKind`. A member is its value in PascalCase, word by word (`Signal.FingerprintSuppressed` is `"fingerprint_suppressed"`), with `-` breaking words like `_` (`AIAgentId.ChatgptAgent` is `"chatgpt-agent"`, `AIProvider.MistralAi` is `"mistral-ai"`). Fields the server fills are typed open, such as `SuspectLevel | (string & {})`, so comparing with the constant or with the string both compile, and a value a newer server adds still reaches your code. `event.agent` names apps, crawlers, AI agents and tools as well as browsers, so it stays a `string`: compare it with `Browser` and let any other name through.
+`event.checks` (`Checks`) says, per group, what the server checked on this event: one entry per group that applies on the event's platform, such as `checks.vpn` or `checks.tor`, and no key for a group that does not. Each `Check` has a `result` (`CheckResult`): `Found` (with `confidence`, the strongest among the group's triggers), `NotFound` (checked and not found, which does not prove it absent; `partial` is `true` when some of the group's checks could not run on this event) or `NotChecked` (with `reason`, a `CheckReason` such as `NoHistory`, `Learning`, `NotInReport` or `NotSupported`; new reasons may appear, so let other strings through). A group a newer server adds is kept on the same object under its wire name, `checks["new_group"]`, so it reaches your code before you upgrade. `checks` is absent on an event that was not scored. `event.visitor` (`VisitorTimes`) carries `first_seen_at` and, for a returning visitor, `last_seen_at`, RFC 3339 UTC with milliseconds; visitors are per project. `event.velocity` (`Velocity`) counts identifications of this visitor (`events`) and from this address (`ip_events`), each a `VelocityWindow` of `minutes_5`, `hours_1` and `hours_24`, and the distinct networks (`distinct_networks`, an IPv4 /24 or an IPv6 /40) and countries (`distinct_countries`) this visitor came from, including this request's, as `VelocityWindow`s too. `distinct_networks` counts at most 48, meaning 48 or more, and can rarely be one low; `distinct_countries` counts at most 16, meaning 16 or more. Both are exact to the minute, while the `hours_1` and `hours_24` of `events` and `ip_events` cover at least their window and at most five minutes or an hour more. A dual-stack visitor that alternates between IPv4 and IPv6, or one behind a relay that rotates exits, counts each network. `checks`, `visitor` and `velocity` are optional, and so is each window, so read them with `?.`:
+
+```ts
+import { CheckReason, CheckResult } from "@fingerly/node";
+
+const event = await fingerly.events.get(requestId);
+const vpn = event.checks?.vpn;
+if (vpn?.result === CheckResult.Found) {
+  // A VPN was found.
+} else if (vpn?.reason === CheckReason.NotInReport) {
+  // Not checked: the report did not carry what the check needs.
+}
+if ((event.velocity?.ip_events?.minutes_5 ?? 0) > 20) {
+  // Many identifications from this address in the last few minutes.
+}
+if ((event.velocity?.distinct_countries?.hours_1 ?? 0) > 2) {
+  // This visitor came from more than two countries in the last hour.
+}
+```
+
+Every closed set of values has a runtime constant with a same-named type: `Signal`, `SuspectLevel`, `Confidence`, `CheckResult`, `CheckReason`, `EventState`, `Platform`, `SdkPlatform`, `Environment`, `Browser`, `OperatingSystem`, `AnonymityNetwork`, `DeviceKind`, `VisitorKind`, `RiskSource`, `AIAgentId`, `AIProvider`, `AIPurpose`, `AIRuntime`, `AIVerificationMethod`, `AIVerificationResult`, `AttestationState`, `AttestationStatus`, `AttestSkippedReason`, `VerifyReason`, `DeviceCheckErrorCode`, `RateLimitScope`, `WebhookEventType`, `WebhookEnvironment`, `RefusalReason` (the `reason` of an `identification.refused` webhook), `BillingStatus` (the statuses of a `billing.status_changed` webhook) and `ProxyFailureKind`. A member is its value in PascalCase, word by word (`Signal.FingerprintSuppressed` is `"fingerprint_suppressed"`), with `-` breaking words like `_` (`AIAgentId.ChatgptAgent` is `"chatgpt-agent"`, `AIProvider.MistralAi` is `"mistral-ai"`). Fields the server fills are typed open, such as `SuspectLevel | (string & {})`, so comparing with the constant or with the string both compile, and a value a newer server adds still reaches your code. `event.agent` names apps, crawlers, AI agents and tools as well as browsers, so it stays a `string`: compare it with `Browser` and let any other name through.
 
 ```ts
 import { Signal, SuspectLevel } from "@fingerly/node";
@@ -129,8 +149,8 @@ const event = await fingerly.events.get(requestId);
 if (event.suspect_level === SuspectLevel.High) {
   // Hold for review.
 }
-const signals = event.triggers.map((trigger) => trigger.signal);
-if (signals.includes(Signal.FingerprintSuppressed)) {
+const groups = event.triggers.map((trigger) => trigger.group);
+if (groups.includes(Signal.FingerprintSuppressed)) {
   // The report was too thin to identify anyone.
 }
 ```
@@ -190,7 +210,7 @@ if (!ok) {
   if (reason === VerifyReason.AlreadyConsumed) console.log("replayed request id");
 } else if (event!.suspect_level !== SuspectLevel.Low) {
   // Your policy: step up or review anything but a low score.
-} else if (event!.triggers.some((t) => t.signal === Signal.AttestationFailed)) {
+} else if (event!.triggers.some((t) => t.group === Signal.AttestationFailed)) {
   // Hardware attestation failed cryptographic or ownership verification.
 }
 ```
@@ -291,7 +311,7 @@ The handler never throws, so your framework never turns an outage into a 500 wit
 
 When the visitor disconnects, the upstream call is cancelled and nothing is logged. The proxy key, like the secret key, is checked on the first request, so a build without secrets can load the route module.
 
-The proxy reports itself upstream as `node/0.7.0`, which the dashboard shows per proxy.
+The proxy reports itself upstream as `node/0.9.0`, which the dashboard shows per proxy.
 
 <details>
 <summary>Proxy options</summary>

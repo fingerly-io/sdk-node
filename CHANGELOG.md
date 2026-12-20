@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.9.0
+
+- An event carries `checks`: one `Check` per group that applies on its
+  platform, such as `checks.vpn`, with a `result` of `CheckResult.Found`
+  (with `confidence`), `CheckResult.NotFound` (with `partial` when only some
+  of the group's checks could run) or `CheckResult.NotChecked` (with a
+  `reason`, such as `CheckReason.NoHistory`, `CheckReason.Learning`,
+  `CheckReason.NotInReport` or `CheckReason.NotSupported`). `Checks` names
+  every group the SDK knows and keeps a group a newer server adds under its
+  wire name; a reason the SDK does not name is kept as its string.
+- An event carries `visitor` (`VisitorTimes`): when the visitor was first and
+  last seen.
+- An event carries `velocity` (`Velocity`): identifications of this visitor
+  (`events`) and from this address (`ip_events`) over the last 5 minutes,
+  hour and day, each a `VelocityWindow`.
+- `Velocity` also carries `distinct_networks` and `distinct_countries`, each
+  a `VelocityWindow`: the distinct networks (an IPv4 /24 or an IPv6 /40) and
+  countries this visitor came from, including this request's. They are exact
+  to the minute; `distinct_networks` stops at 48 (48 or more) and can rarely
+  be one low, `distinct_countries` stops at 16 (16 or more). A dual-stack
+  visitor or one behind a relay that rotates exits counts each network.
+- Each trigger is now one raw signal, such as `vpn_public`, with `group`, the
+  group it was scored under, such as `vpn`. Code that asked whether a group
+  fired by comparing `signal` compares `group` now, or reads `checks`.
+- All new fields are optional, so the SDK still reads events from a server
+  without them. A null or malformed value is left out rather than handed on.
+
+## 0.8.0
+
+- `AIAgentId.AnchorBrowser` and `AIProvider.AnchorBrowser` (`"anchor-browser"`)
+  name Anchor Browser, a cloud browser that signs the requests of its sessions
+  that turn Web Bot Auth on. Like `AIAgentId.Browserbase`, the identifier names
+  the platform, not the agent driving it.
+
 ## 0.7.0
 
 - Names every AI agent and its operator with a fixed identifier:

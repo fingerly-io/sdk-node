@@ -11,6 +11,8 @@ import type {
   AttestSkippedReason,
   AttestationState,
   AttestationStatus,
+  CheckReason,
+  CheckResult,
   Confidence,
   DeviceKind,
   Environment,
@@ -101,18 +103,149 @@ export interface EventDocument {
 }
 
 /**
- * One signal group that contributed to an event's suspect score: `signal` is
- * the group, such as `vpn` or `attestation_failed`, `weight` the group's
- * combined weight. The individual detectors are in the archived document's
- * `risk.triggers`.
+ * One signal that contributed to an event's suspect score: `signal` is the
+ * raw signal, such as `vpn_public`, and `group` the group it was scored
+ * under, such as `vpn`. `weight` is what the signal added when the event was
+ * scored. A group with several signals that fired has one trigger per
+ * signal, so code that asks whether a group fired compares `group` (or reads
+ * the event's `checks`).
  */
 export type EventTrigger = Omit<
   components["schemas"]["EventTriggerOut"],
-  "signal" | "confidence"
+  "signal" | "group" | "confidence"
 > & {
+  /** The raw signal, such as `Signal.VpnPublic`. */
   signal: SignalName;
+  /**
+   * The group the signal was scored under, such as `Signal.Vpn`. Absent from
+   * a server that does not send it yet.
+   */
+  group?: SignalName;
   confidence?: Confidence | (string & {});
 };
+
+/**
+ * The outcome of one group's check on an event.
+ *
+ * `result` is `CheckResult.Found`, `CheckResult.NotFound` (checked and not
+ * found, which does not prove it absent) or `CheckResult.NotChecked`.
+ * `reason` is present only with `NotChecked`, `confidence` only with `Found`
+ * (the strongest among the group's triggers) and `partial` only with
+ * `NotFound`, when some of the group's checks could not run on this event.
+ */
+export interface Check {
+  result: CheckResult | (string & {});
+  reason?: CheckReason | (string & {});
+  confidence?: Confidence | (string & {});
+  partial?: boolean;
+}
+
+/**
+ * An event's checks, keyed by group: one entry per group that applies on the
+ * event's platform, and no key for a group that does not.
+ *
+ * Each group the SDK knows is a named field, such as `checks.vpn`. A group a
+ * newer server adds is kept under its wire name on the same object, so it
+ * reaches your code before the SDK is upgraded: read it as
+ * `checks["new_group"]`, or walk every group with `Object.entries(checks)`.
+ */
+export interface Checks {
+  tor?: Check;
+  ios_simulator?: Check;
+  mitm_attack?: Check;
+  frida_detected?: Check;
+  virtual_machine?: Check;
+  remote_control?: Check;
+  datacenter_proxy?: Check;
+  ip_blocklist?: Check;
+  rooted_device?: Check;
+  bootloader_unlocked?: Check;
+  jailbroken_device?: Check;
+  android_emulator?: Check;
+  cloned_app?: Check;
+  browser_tampering?: Check;
+  fingerprint_suppressed?: Check;
+  identity_obfuscated?: Check;
+  developer_tools?: Check;
+  device_farm?: Check;
+  bot?: Check;
+  ip_reputation?: Check;
+  residential_proxy?: Check;
+  privacy_settings?: Check;
+  embedded_web_view?: Check;
+  high_activity?: Check;
+  location_spoofing?: Check;
+  vpn?: Check;
+  incognito_mode?: Check;
+  active_call?: Check;
+  attestation_missing?: Check;
+  attestation_failed?: Check;
+  device_inconsistent?: Check;
+  report_incomplete?: Check;
+  custom_root_ca?: Check;
+  secondary_user_profile?: Check;
+  private_profile?: Check;
+  network_anomaly?: Check;
+  /** A group this version of the SDK does not name yet. */
+  [group: string]: Check | undefined;
+}
+
+/**
+ * When the event's visitor was first and last seen, RFC 3339 UTC with
+ * milliseconds. Visitors are per project, so a visit in another environment
+ * counts.
+ */
+export interface VisitorTimes {
+  /** When this visitor ID was created in this project. */
+  first_seen_at: string;
+  /**
+   * The last time this visitor was identified before this event. Exact
+   * within the last 25 hours, otherwise to within a day. Absent for a new
+   * visitor.
+   */
+  last_seen_at?: string;
+}
+
+/** Identification counts over three trailing windows, this event included. */
+export interface VelocityWindow {
+  minutes_5: number;
+  hours_1: number;
+  hours_24: number;
+}
+
+/**
+ * How often this visitor and this address were identified, and how many
+ * networks and countries the visitor came from, in the 5 minutes, hour and
+ * day before and including the event, in the event's project, environment
+ * and platform.
+ */
+export interface Velocity {
+  /**
+   * Identifications of this visitor (an install, in an app). `minutes_5` is
+   * the exact last five minutes; `hours_1` and `hours_24` cover at least
+   * their window and at most five minutes or an hour more.
+   */
+  events?: VelocityWindow;
+  /**
+   * Identifications from this request's address, by any visitor.
+   * `minutes_5` covers the last five to ten minutes; `hours_1` and
+   * `hours_24` cover at least their window and at most five minutes or an
+   * hour more.
+   */
+  ip_events?: VelocityWindow;
+  /**
+   * Distinct networks (an IPv4 /24 or an IPv6 /40) this visitor came from,
+   * including this request's. Exact to the minute. At most 48, meaning 48 or
+   * more; can rarely be one low. A dual-stack visitor or one behind a relay
+   * that rotates exits counts each network.
+   */
+  distinct_networks?: VelocityWindow;
+  /**
+   * Distinct countries this visitor came from, including this request's.
+   * Exact to the minute. At most 16, meaning 16 or more.
+   */
+  distinct_countries?: VelocityWindow;
+}
 
 /** Whether an AI agent's claimed identity was confirmed, and by which check. */
 export interface AIVerification {
@@ -193,6 +326,9 @@ export type Event = Omit<
   | "device_kind"
   | "visitor_kind"
   | "ai"
+  | "checks"
+  | "visitor"
+  | "velocity"
 > & {
   suspect_score: number | null;
   suspect_level?: SuspectLevel | (string & {});
@@ -206,6 +342,11 @@ export type Event = Omit<
   visitor_kind?: VisitorKind | (string & {});
   ai?: AIAgent;
   triggers: EventTrigger[];
+  /** Absent on an event that was not scored or was stored before checks existed. */
+  checks?: Checks;
+  /** Absent when the visitor's times are unknown. */
+  visitor?: VisitorTimes;
+  velocity?: Velocity;
   document?: EventDocument | null;
 };
 
