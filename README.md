@@ -120,7 +120,7 @@ for (const event of page.rows) {
 }
 ```
 
-`event.checks` (`Checks`) says, per group, what the server checked on this event: one entry per group that applies on the event's platform, such as `checks.vpn` or `checks.tor`, and no key for a group that does not. Each `Check` has a `result` (`CheckResult`): `Found` (with `confidence`, the strongest among the group's triggers), `NotFound` (checked and not found, which does not prove it absent; `partial` is `true` when some of the group's checks could not run on this event) or `NotChecked` (with `reason`, a `CheckReason` such as `NoHistory`, `Learning`, `NotInReport` or `NotSupported`; new reasons may appear, so let other strings through). A group a newer server adds is kept on the same object under its wire name, `checks["new_group"]`, so it reaches your code before you upgrade. `checks` is absent on an event that was not scored. `event.visitor` (`VisitorTimes`) carries `first_seen_at` and, for a returning visitor, `last_seen_at`, RFC 3339 UTC with milliseconds; visitors are per project. `event.velocity` (`Velocity`) counts identifications of this visitor (`events`) and from this address (`ip_events`), each a `VelocityWindow` of `minutes_5`, `hours_1` and `hours_24`. All three are optional, so read them with `?.`:
+`event.checks` (`Checks`) says, per group, what the server checked on this event: one entry per group that applies on the event's platform, such as `checks.vpn` or `checks.tor`, and no key for a group that does not. Each `Check` has a `result` (`CheckResult`): `Found` (with `confidence`, the strongest among the group's triggers), `NotFound` (checked and not found, which does not prove it absent; `partial` is `true` when some of the group's checks could not run on this event) or `NotChecked` (with `reason`, a `CheckReason` such as `NoHistory`, `Learning`, `NotInReport` or `NotSupported`; new reasons may appear, so let other strings through). A group a newer server adds is kept on the same object under its wire name, `checks["new_group"]`, so it reaches your code before you upgrade. `checks` is absent on an event that was not scored. `event.visitor` (`VisitorTimes`) carries `first_seen_at` and, for a returning visitor, `last_seen_at`, RFC 3339 UTC with milliseconds; visitors are per project. `event.velocity` (`Velocity`) counts identifications of this visitor (`events`) and from this address (`ip_events`), each a `VelocityWindow` of `minutes_5`, `hours_1` and `hours_24`, and the distinct networks (`distinct_networks`, an IPv4 /24 or an IPv6 /40) and countries (`distinct_countries`) this visitor came from, including this request's, as `VelocityWindow`s too. `distinct_networks` counts at most 48, meaning 48 or more, and can rarely be one low; `distinct_countries` counts at most 16, meaning 16 or more. Both are exact to the minute, while the `hours_1` and `hours_24` of `events` and `ip_events` cover at least their window and at most five minutes or an hour more. A dual-stack visitor that alternates between IPv4 and IPv6, or one behind a relay that rotates exits, counts each network. `checks`, `visitor` and `velocity` are optional, and so is each window, so read them with `?.`:
 
 ```ts
 import { CheckReason, CheckResult } from "@fingerly/node";
@@ -134,6 +134,9 @@ if (vpn?.result === CheckResult.Found) {
 }
 if ((event.velocity?.ip_events?.minutes_5 ?? 0) > 20) {
   // Many identifications from this address in the last few minutes.
+}
+if ((event.velocity?.distinct_countries?.hours_1 ?? 0) > 2) {
+  // This visitor came from more than two countries in the last hour.
 }
 ```
 

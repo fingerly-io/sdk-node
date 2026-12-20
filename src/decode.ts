@@ -170,9 +170,17 @@ function decodeVelocity(value: unknown): Velocity | null {
   if (!isObject(value)) return null;
   const events = decodeVelocityWindow(value.events);
   const ipEvents = decodeVelocityWindow(value.ip_events);
+  const distinctNetworks = decodeVelocityWindow(value.distinct_networks);
+  const distinctCountries = decodeVelocityWindow(value.distinct_countries);
   return {
     ...(events !== null ? { events } : {}),
     ...(ipEvents !== null ? { ip_events: ipEvents } : {}),
+    ...(distinctNetworks !== null
+      ? { distinct_networks: distinctNetworks }
+      : {}),
+    ...(distinctCountries !== null
+      ? { distinct_countries: distinctCountries }
+      : {}),
   };
 }
 

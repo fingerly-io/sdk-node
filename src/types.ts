@@ -214,9 +214,10 @@ export interface VelocityWindow {
 }
 
 /**
- * How often this visitor and this address were identified in the 5 minutes,
- * hour and day before and including the event, in the event's project,
- * environment and platform.
+ * How often this visitor and this address were identified, and how many
+ * networks and countries the visitor came from, in the 5 minutes, hour and
+ * day before and including the event, in the event's project, environment
+ * and platform.
  */
 export interface Velocity {
   /**
@@ -227,9 +228,23 @@ export interface Velocity {
   events?: VelocityWindow;
   /**
    * Identifications from this request's address, by any visitor.
-   * `minutes_5` covers the last five to ten minutes.
+   * `minutes_5` covers the last five to ten minutes; `hours_1` and
+   * `hours_24` cover at least their window and at most five minutes or an
+   * hour more.
    */
   ip_events?: VelocityWindow;
+  /**
+   * Distinct networks (an IPv4 /24 or an IPv6 /40) this visitor came from,
+   * including this request's. Exact to the minute. At most 48, meaning 48 or
+   * more; can rarely be one low. A dual-stack visitor or one behind a relay
+   * that rotates exits counts each network.
+   */
+  distinct_networks?: VelocityWindow;
+  /**
+   * Distinct countries this visitor came from, including this request's.
+   * Exact to the minute. At most 16, meaning 16 or more.
+   */
+  distinct_countries?: VelocityWindow;
 }
 
 /** Whether an AI agent's claimed identity was confirmed, and by which check. */

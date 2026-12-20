@@ -1936,9 +1936,13 @@ export interface components {
             to: string;
         };
         VelocityOut: {
+            /** @description Distinct countries this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 16, meaning 16 or more */
+            distinct_countries?: components["schemas"]["VelocityWindowOut"] | null;
+            /** @description Distinct networks (an IPv4 /24 or an IPv6 /40) this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 48, meaning 48 or more; can rarely be one low */
+            distinct_networks?: components["schemas"]["VelocityWindowOut"] | null;
             /** @description Identifications of this visitor (an install, in an app) in this project, environment and platform. minutes_5 is the exact last five minutes; hours_1 and hours_24 cover at least their window and at most five minutes or an hour more */
             events?: components["schemas"]["VelocityWindowOut"] | null;
-            /** @description Identifications from this request's address, by any visitor, in this project, environment and platform. minutes_5 covers the last five to ten minutes */
+            /** @description Identifications from this request's address, by any visitor, in this project, environment and platform. minutes_5 covers the last five to ten minutes; hours_1 and hours_24 cover at least their window and at most five minutes or an hour more */
             ip_events?: components["schemas"]["VelocityWindowOut"] | null;
         };
         VelocityWindowOut: {

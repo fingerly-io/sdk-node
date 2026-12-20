@@ -15,6 +15,12 @@
 - An event carries `velocity` (`Velocity`): identifications of this visitor
   (`events`) and from this address (`ip_events`) over the last 5 minutes,
   hour and day, each a `VelocityWindow`.
+- `Velocity` also carries `distinct_networks` and `distinct_countries`, each
+  a `VelocityWindow`: the distinct networks (an IPv4 /24 or an IPv6 /40) and
+  countries this visitor came from, including this request's. They are exact
+  to the minute; `distinct_networks` stops at 48 (48 or more) and can rarely
+  be one low, `distinct_countries` stops at 16 (16 or more). A dual-stack
+  visitor or one behind a relay that rotates exits counts each network.
 - Each trigger is now one raw signal, such as `vpn_public`, with `group`, the
   group it was scored under, such as `vpn`. Code that asked whether a group
   fired by comparing `signal` compares `group` now, or reads `checks`.

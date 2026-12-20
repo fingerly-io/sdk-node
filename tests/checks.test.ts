@@ -128,6 +128,13 @@ describe("checks, visitor times and velocity", () => {
       hours_1: 7,
       hours_24: 40,
     });
+    const networks: VelocityWindow | undefined = velocity?.distinct_networks;
+    expect(networks).toEqual({ minutes_5: 1, hours_1: 2, hours_24: 3 });
+    expect(velocity?.distinct_countries).toEqual({
+      minutes_5: 1,
+      hours_1: 1,
+      hours_24: 2,
+    });
 
     const triggers: EventTrigger[] = event.triggers;
     expect(triggers).toEqual([
@@ -178,6 +185,22 @@ describe("checks, visitor times and velocity", () => {
     }).events.list();
     expect(page.rows[0]?.checks?.vpn?.result).toBe(CheckResult.Found);
     expect(page.rows[0]?.velocity?.ip_events?.hours_24).toBe(40);
+    expect(page.rows[0]?.velocity?.distinct_networks?.hours_24).toBe(3);
+  });
+
+  it("reads velocity without the distinct windows", async () => {
+    const {
+      distinct_networks: _networks,
+      distinct_countries: _countries,
+      ...velocity
+    } = eventChecks.body.velocity;
+    const event = await read({ ...eventChecks.body, velocity });
+    expect(event.velocity?.events?.hours_24).toBe(12);
+    expect(event.velocity?.ip_events?.hours_24).toBe(40);
+    expect(event.velocity?.distinct_networks).toBeUndefined();
+    expect(event.velocity?.distinct_countries).toBeUndefined();
+    expect("distinct_networks" in event.velocity!).toBe(false);
+    expect("distinct_countries" in event.velocity!).toBe(false);
   });
 
   it("reads an event without the new fields, as from an older server", async () => {
@@ -223,6 +246,8 @@ describe("checks, visitor times and velocity", () => {
       velocity: {
         events: { minutes_5: 1, hours_1: 2, hours_24: -1 },
         ip_events: { minutes_5: 1, hours_1: 2, hours_24: 3 },
+        distinct_networks: { minutes_5: 1, hours_1: "2", hours_24: 3 },
+        distinct_countries: null,
       },
     });
     expect(bad.checks).toEqual({ vpn: { result: "found" } });
