@@ -14,11 +14,13 @@
  */
 
 /**
- * Every signal group and raw detector identifier the API reports.
+ * Every signal group and raw signal identifier the API reports.
  *
- * Event `triggers` carry group names, such as `vpn`; archived risk reports
- * (`document.risk.triggers`) carry raw detector names, such as `vpn_public`.
- * Both are listed here.
+ * Each event trigger carries the raw signal in `signal`, such as
+ * `vpn_public`, and the group it was scored under in `group`, such as `vpn`.
+ * The keys of an event's `checks` are group names. Both kinds are listed
+ * here, in one type, because some names are both a group and a signal, such
+ * as `device_farm`.
  */
 export const Signal = {
   Tor: "tor",
@@ -119,6 +121,37 @@ export const Confidence = {
 } as const;
 /** One of the grades in {@link Confidence}. */
 export type Confidence = (typeof Confidence)[keyof typeof Confidence];
+
+/**
+ * The `result` of one group's check on an event: `Found`, `NotFound`
+ * (checked and not found, which does not prove it absent) or `NotChecked`
+ * (see the check's `reason`).
+ */
+export const CheckResult = {
+  Found: "found",
+  NotFound: "not_found",
+  NotChecked: "not_checked",
+} as const;
+/** One of the results in {@link CheckResult}. */
+export type CheckResult = (typeof CheckResult)[keyof typeof CheckResult];
+
+/**
+ * Why a group was not checked on an event, the `reason` of a check whose
+ * result is `CheckResult.NotChecked`: `NoHistory` (the request history the
+ * check needs could not be read), `Learning` (the project's learned baseline
+ * is not active yet), `NotInReport` (the evidence the check needs is not in
+ * this event) or `NotSupported` (Fingerly does not run the check on this
+ * platform yet). New reasons may be added, so the field stays open to other
+ * strings.
+ */
+export const CheckReason = {
+  NoHistory: "no_history",
+  Learning: "learning",
+  NotInReport: "not_in_report",
+  NotSupported: "not_supported",
+} as const;
+/** One of the reasons in {@link CheckReason}. */
+export type CheckReason = (typeof CheckReason)[keyof typeof CheckReason];
 
 /** Top-level hardware attestation verdict on a native event. */
 export const AttestationState = {
