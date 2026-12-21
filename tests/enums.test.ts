@@ -236,11 +236,7 @@ describe("enum constants", () => {
       "usage.daily_settled",
       "webhook.test",
     ]);
-    expect(Object.values(EventState)).toEqual([
-      "pending",
-      "enriched",
-      "unavailable",
-    ]);
+    expect(Object.values(EventState)).toEqual(["enriched", "unavailable"]);
     expect(Object.values(AttestSkippedReason)).toEqual([
       "not_offered",
       "unsupported",

@@ -1482,46 +1482,46 @@ export interface components {
              */
             result: "found" | "not_found" | "not_checked";
         };
-        /** @description One entry per signal group, every group on every event. A group added later appears as one more key with the same shape. */
+        /** @description One key per signal group on every event; a group the event did not record is null. A group added later appears as one more key with the same shape. */
         EventSignals: {
-            active_call: components["schemas"]["EventSignalGroup"];
-            android_emulator: components["schemas"]["EventSignalGroup"];
-            attestation_failed: components["schemas"]["EventSignalGroup"];
-            attestation_missing: components["schemas"]["EventSignalGroup"];
-            bootloader_unlocked: components["schemas"]["EventSignalGroup"];
-            bot: components["schemas"]["EventSignalGroup"];
-            browser_tampering: components["schemas"]["EventSignalGroup"];
-            cloned_app: components["schemas"]["EventSignalGroup"];
-            custom_root_ca: components["schemas"]["EventSignalGroup"];
-            datacenter_proxy: components["schemas"]["EventSignalGroup"];
-            developer_tools: components["schemas"]["EventSignalGroup"];
-            device_farm: components["schemas"]["EventSignalGroup"];
-            device_inconsistent: components["schemas"]["EventSignalGroup"];
-            embedded_web_view: components["schemas"]["EventSignalGroup"];
-            fingerprint_suppressed: components["schemas"]["EventSignalGroup"];
-            high_activity: components["schemas"]["EventSignalGroup"];
-            identity_obfuscated: components["schemas"]["EventSignalGroup"];
-            incognito_mode: components["schemas"]["EventSignalGroup"];
-            instrumentation_detected: components["schemas"]["EventSignalGroup"];
-            ios_simulator: components["schemas"]["EventSignalGroup"];
-            ip_blocklist: components["schemas"]["EventSignalGroup"];
-            ip_reputation: components["schemas"]["EventSignalGroup"];
-            jailbroken_device: components["schemas"]["EventSignalGroup"];
-            location_spoofing: components["schemas"]["EventSignalGroup"];
-            mitm_attack: components["schemas"]["EventSignalGroup"];
-            network_anomaly: components["schemas"]["EventSignalGroup"];
-            privacy_settings: components["schemas"]["EventSignalGroup"];
-            private_profile: components["schemas"]["EventSignalGroup"];
-            remote_control: components["schemas"]["EventSignalGroup"];
-            report_incomplete: components["schemas"]["EventSignalGroup"];
-            residential_proxy: components["schemas"]["EventSignalGroup"];
-            rooted_device: components["schemas"]["EventSignalGroup"];
-            secondary_user_profile: components["schemas"]["EventSignalGroup"];
-            tor: components["schemas"]["EventSignalGroup"];
-            virtual_machine: components["schemas"]["EventSignalGroup"];
-            vpn: components["schemas"]["EventSignalGroup"];
+            active_call: components["schemas"]["EventSignalGroup"] | null;
+            android_emulator: components["schemas"]["EventSignalGroup"] | null;
+            attestation_failed: components["schemas"]["EventSignalGroup"] | null;
+            attestation_missing: components["schemas"]["EventSignalGroup"] | null;
+            bootloader_unlocked: components["schemas"]["EventSignalGroup"] | null;
+            bot: components["schemas"]["EventSignalGroup"] | null;
+            browser_tampering: components["schemas"]["EventSignalGroup"] | null;
+            cloned_app: components["schemas"]["EventSignalGroup"] | null;
+            custom_root_ca: components["schemas"]["EventSignalGroup"] | null;
+            datacenter_proxy: components["schemas"]["EventSignalGroup"] | null;
+            developer_tools: components["schemas"]["EventSignalGroup"] | null;
+            device_farm: components["schemas"]["EventSignalGroup"] | null;
+            device_inconsistent: components["schemas"]["EventSignalGroup"] | null;
+            embedded_web_view: components["schemas"]["EventSignalGroup"] | null;
+            fingerprint_suppressed: components["schemas"]["EventSignalGroup"] | null;
+            high_activity: components["schemas"]["EventSignalGroup"] | null;
+            identity_obfuscated: components["schemas"]["EventSignalGroup"] | null;
+            incognito_mode: components["schemas"]["EventSignalGroup"] | null;
+            instrumentation_detected: components["schemas"]["EventSignalGroup"] | null;
+            ios_simulator: components["schemas"]["EventSignalGroup"] | null;
+            ip_blocklist: components["schemas"]["EventSignalGroup"] | null;
+            ip_reputation: components["schemas"]["EventSignalGroup"] | null;
+            jailbroken_device: components["schemas"]["EventSignalGroup"] | null;
+            location_spoofing: components["schemas"]["EventSignalGroup"] | null;
+            mitm_attack: components["schemas"]["EventSignalGroup"] | null;
+            network_anomaly: components["schemas"]["EventSignalGroup"] | null;
+            privacy_settings: components["schemas"]["EventSignalGroup"] | null;
+            private_profile: components["schemas"]["EventSignalGroup"] | null;
+            remote_control: components["schemas"]["EventSignalGroup"] | null;
+            report_incomplete: components["schemas"]["EventSignalGroup"] | null;
+            residential_proxy: components["schemas"]["EventSignalGroup"] | null;
+            rooted_device: components["schemas"]["EventSignalGroup"] | null;
+            secondary_user_profile: components["schemas"]["EventSignalGroup"] | null;
+            tor: components["schemas"]["EventSignalGroup"] | null;
+            virtual_machine: components["schemas"]["EventSignalGroup"] | null;
+            vpn: components["schemas"]["EventSignalGroup"] | null;
         } & {
-            [key: string]: components["schemas"]["EventSignalGroup"];
+            [key: string]: components["schemas"]["EventSignalGroup"] | null;
         };
         EventVelocity: {
             /** @description The hour up to and including this event */

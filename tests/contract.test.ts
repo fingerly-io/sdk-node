@@ -29,24 +29,7 @@ const spec = JSON.parse(
 );
 const ajv = new Ajv2020({ strict: false });
 addFormats(ajv);
-ajv.addSchema(withNullGroups(spec), "fingerly");
-
-/**
- * A group is null when the event did not record it (ADR 0037, and the
- * server's own event_before_checks and event_outside_platform fixtures),
- * where the document writes each group as never null. The copy validated
- * against lets a group be null, as the SDK's types do.
- */
-function withNullGroups(document: typeof spec): typeof spec {
-  const copy = structuredClone(document);
-  const signals = copy.components.schemas.EventSignals;
-  const group = { $ref: "#/components/schemas/EventSignalGroup" };
-  const nullable = { anyOf: [group, { type: "null" }] };
-  for (const key of Object.keys(signals.properties))
-    signals.properties[key] = nullable;
-  signals.additionalProperties = nullable;
-  return copy;
-}
+ajv.addSchema(spec, "fingerly");
 
 /** A client whose every read answers `answer`. */
 const answering = (answer: unknown, status = 200) =>

@@ -212,12 +212,6 @@ describe("events.verify", () => {
     ],
     ["an old event", "too_old", () => Response.json(event({}, 400)), {}],
     [
-      "an unreadable occurred_at",
-      "too_old",
-      () => Response.json(event({ occurred_at: "yesterday" })),
-      {},
-    ],
-    [
       "another tag",
       "tag_mismatch",
       () => Response.json(event()),
@@ -347,6 +341,24 @@ describe("events.verify", () => {
       const read = event();
       delete (read.event as unknown as Record<string, unknown>)[key];
       const { fingerly, consumes } = api({ get: () => Response.json(read) });
+      await expect(fingerly.events.verify(id)).rejects.toMatchObject({
+        status: 200,
+        code: "invalid_response",
+      });
+      expect(consumes()).toBe(0);
+    }
+  });
+
+  it("raises invalid_response for an unreadable occurred_at, and never consumes", async () => {
+    for (const occurredAt of [null, 5, "yesterday", "2026-11-17T10:00:00"]) {
+      const { fingerly, consumes } = api({
+        get: () =>
+          Response.json(
+            event({
+              occurred_at: occurredAt,
+            } as unknown as Partial<EventObject>),
+          ),
+      });
       await expect(fingerly.events.verify(id)).rejects.toMatchObject({
         status: 200,
         code: "invalid_response",

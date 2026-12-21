@@ -91,6 +91,13 @@ const boolean: Check = (value) => typeof value === "boolean";
 const integer: Check = (value) =>
   typeof value === "number" && Number.isSafeInteger(value);
 const count: Check = (value) => integer(value) && (value as number) >= 0;
+/** An RFC 3339 date-time with a zone that names a real instant. */
+const RFC3339 =
+  /^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$/;
+const time: Check = (value) =>
+  string(value) &&
+  RFC3339.test(value as string) &&
+  !Number.isNaN(Date.parse(value as string));
 const nullable =
   (check: Check): Check =>
   (value) =>
@@ -198,7 +205,7 @@ const eventAI = shape({
 const eventObject = shape({
   request_id: string,
   project_id: string,
-  occurred_at: string,
+  occurred_at: time,
   environment: string,
   origin: nullable(string),
   tag: nullable(string),

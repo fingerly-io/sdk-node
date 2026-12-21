@@ -113,13 +113,7 @@ export class EventsClient {
       throw error;
     }
 
-    const occurredAt = RFC3339.test(event.occurred_at)
-      ? Date.parse(event.occurred_at)
-      : Number.NaN;
-    if (
-      Number.isNaN(occurredAt) ||
-      Date.now() - occurredAt > maxAgeSeconds * 1000
-    )
+    if (Date.now() - Date.parse(event.occurred_at) > maxAgeSeconds * 1000)
       return { ok: false, reason: "too_old", event };
     if (options.tag !== undefined && event.tag !== options.tag)
       return { ok: false, reason: "tag_mismatch", event };
@@ -177,10 +171,6 @@ export class EventsClient {
 
 /** How old an event `verify` accepts when `maxAgeSeconds` is omitted. */
 const DEFAULT_MAX_AGE_SECONDS = 300;
-
-/** An RFC 3339 date-time with a zone; anything else is unreadable. */
-const RFC3339 =
-  /^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$/;
 
 /**
  * The path of one event.

@@ -116,7 +116,7 @@ A 404 from `get` carries one of two codes:
 | `network` | `ip_network` (an IPv4 /24 or IPv6 /40, never the address), `asn`, `location` and `anonymity` (`Anonymity`, with `Anonymity.None` for an ordinary address) | the request had no usable address |
 | `velocity` | `minutes_5`, `hours_1` and `hours_24`, each with `events`, `ip_events`, `distinct_networks` and `distinct_countries` | nothing was counted; a single count is `null` when it was not counted |
 
-A key, group or value a newer server adds stays on the object as it arrived, so it reaches your code before you upgrade. An answer missing a key the contract requires is a `FingerlyAPIError` with `code` `invalid_response`, never an object with holes.
+A key, group or value a newer server adds stays on the object as it arrived, so it reaches your code before you upgrade. An answer missing a key the contract requires, or holding one of the wrong type (an `occurred_at` that is not an RFC 3339 time included), is a `FingerlyAPIError` with `code` `invalid_response`, never an object with holes.
 
 When a submission is unidentifiable (such as insufficient entropy, a genuine embedded WebView, or an unmatched high-risk Web payload), `visitor.identifiable` is false and `visitor.id` is `null`: no identifier is minted. `visitor.last_seen_at` is the visitor's previous identification, exact within the last 25 hours and otherwise to within a day; visitors are per project.
 
@@ -207,7 +207,7 @@ A `requestId` posted by the browser is untrusted input until your backend verifi
 | `reason` | The event is refused when |
 | --- | --- |
 | `not_found` | no event exists for the request id (`404 event_not_found`) |
-| `too_old` | `occurred_at` is more than `maxAgeSeconds` ago (300 by default), or is unreadable |
+| `too_old` | `occurred_at` is more than `maxAgeSeconds` ago (300 by default) |
 | `tag_mismatch` | you passed `tag` and the event's `tag` is not exactly that value |
 | `unidentifiable` | `visitor.identifiable` is false |
 | `unscored` | `risk` is `null` |

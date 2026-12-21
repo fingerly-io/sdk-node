@@ -240,11 +240,10 @@ export type WebhookEventType =
 /**
  * An event's `state`: `Enriched` when it was fully processed, `Unavailable`
  * when the network lookup could not run, so it was not scored (see
- * `state_reason`). `Pending` is accepted and not yet recorded; a read answers
- * it with the `event_pending` error rather than an event.
+ * `state_reason`). An event accepted and not yet recorded has no state: a
+ * read answers it with the `event_pending` error rather than an event.
  */
 export const EventState = {
-  Pending: "pending",
   Enriched: "enriched",
   Unavailable: "unavailable",
 } as const;
