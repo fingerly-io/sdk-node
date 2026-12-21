@@ -32,7 +32,7 @@ Node.js 18.16 or newer. No runtime dependencies.
 **2. Install.**
 
 ```sh
-npm install @fingerly/node@^0.9.0
+npm install @fingerly/node@^1.0.0
 ```
 
 **3. Read an event.**
@@ -43,7 +43,10 @@ import { Fingerly, SuspectLevel } from "@fingerly/node";
 const fingerly = new Fingerly({ secretKey: process.env.FINGERLY_SECRET_KEY });
 
 const page = await fingerly.events.list({ limit: 50, level: SuspectLevel.High });
-const event = await fingerly.events.get(requestId);
+const { event } = await fingerly.events.get(requestId);
+if (event.risk?.level === SuspectLevel.High) {
+  // Hold for review.
+}
 ```
 
 **4. Verify a webhook.**
@@ -97,11 +100,60 @@ A 404 from `get` carries one of two codes:
 | `event_pending` (`error.isPending` is `true`) | The request id was accepted but its event is not recorded yet. It is not a verdict. Try again after `error.retryAfter` seconds, or verify asynchronously, for example from a webhook. |
 | `event_not_found` | The request id was never issued for this key's environment, or the event is past the 30-day retention. |
 
-`suspect_score: null` means unscored and must not be treated as zero. When a submission is unidentifiable (`event.identifiable === false`, such as insufficient entropy, a genuine embedded WebView, or an unmatched high-risk Web payload), `event.visitor_id` is `""` rather than a minted identifier. There are no `deferred_token`, `deferred_signals` or `supplements` fields on `v: 3` responses.
+`get` answers an `EventRead`: `event`, the `EventObject`, with `has_document`, `consumed_at` and `document` beside it. `list` answers an `EventList` whose `rows` are `EventObject`s, with `page` and `page_size`. Webhooks carry the same `EventObject`. Every key of it is always present, and a key with no value is `null`, never missing:
 
-The archived `document` (`EventDocument | null`, including platform-neutral `attestation: Attestation` and `risk.triggers`) arrives moments after the event: check `has_document` rather than assuming. `EventTrigger.signal` is typed as `SignalName`, including the `v: 3` anti-spoofing and integrity signals `"attestation_failed"`, `"attestation_downgrade"`, `"device_inconsistent"`, `"report_incomplete"`, `"probe_errors"`, `"fetch_metadata_missing"`, `"web_ticket_missing"`, `"web_ticket_invalid"`, `"tampering"`, `"custom_root_ca"` and `"secondary_user_profile"`. Each event trigger is one raw signal: `signal` is the signal, such as `vpn_public`, and `group` the group it was scored under, such as `vpn`, so a group with two signals that fired has two triggers. To ask whether a group fired, compare `group` or read `checks`. A native `attestation` also carries `attest_skipped` (the app's reason for sending no proof) and `downgrade` (the report named an install an attested device owns).
+| Key | What it holds | `null` when |
+| --- | --- | --- |
+| `request_id`, `project_id`, `occurred_at`, `environment` | the identification, its project, when it happened (RFC 3339 in UTC with milliseconds) and the key's environment | never |
+| `origin`, `tag` | the page origin a browser sent, and the tag the client SDK was given | not sent |
+| `state`, `state_reason` | `EventState.Enriched`, or `EventState.Unavailable` with a `StateReason` such as `StateReason.NoIpDatabase` | `state_reason` while enriched |
+| `page` | `host` and `path` of the page the report came from | the report named no page |
+| `visitor` | `id`, `kind` (`VisitorKind`), `identifiable`, `is_new`, `confidence` (0 to 100), `first_seen_at`, `last_seen_at` and `ai` | `id` when `identifiable` is false; `ai` unless `kind` is `VisitorKind.AiBot` |
+| `risk` | `score` (0 to 65,535), `level` (`SuspectLevel`) and the project's `threshold` | the event was not scored; never treat it as zero |
+| `signals` | one `EventSignalGroup` per signal group, such as `signals.vpn` | the event was not scored |
+| `device` | `platform` (`Platform`), `kind` (`DeviceKind`), `os` (`OperatingSystem`) and `agent` (`name`, `version`) | `kind`, `os` or `agent` when unknown |
+| `sdk` | `platform` (`SdkPlatform`, which can name a bridge), `version` and `key_id` | never |
+| `network` | `ip_network` (an IPv4 /24 or IPv6 /40, never the address), `asn`, `location` and `anonymity` (`Anonymity`, with `Anonymity.None` for an ordinary address) | the request had no usable address |
+| `velocity` | `minutes_5`, `hours_1` and `hours_24`, each with `events`, `ip_events`, `distinct_networks` and `distinct_countries` | nothing was counted; a single count is `null` when it was not counted |
 
-`event.visitor_kind` says what sort of client made the request (`VisitorKind`). When it is `VisitorKind.AiBot`, `event.ai` (`AIAgent`) names the agent: `id` (`AIAgentId`, such as `AIAgentId.ChatgptAgent`, which is `"chatgpt-agent"`) and `provider` (`AIProvider`, such as `AIProvider.Openai`, which is `"openai"`), the values code compares; `name` and `provider_name`, display text such as `ChatGPT agent` and `OpenAI` that can change and is never compared; `purpose` (`AIPurpose`), `runtime` (`AIRuntime`), `declared`, and `verification` with `method` (`AIVerificationMethod`) and `result` (`AIVerificationResult`). `id` and `provider` are present when `declared` is true. They name the agent the request claims to be, so a decision to let an agent in also checks that `verification.result` is `AIVerificationResult.Pass`. On every other event `ai` is absent. `verification.result` is `AIVerificationResult.Pass` (confirmed to come from the operator it names), `AIVerificationResult.Fail` (the name is borrowed: the request did not come from that operator) or `AIVerificationResult.NotAttempted` with method `AIVerificationMethod.None` (it could not be confirmed; the name is only the client's claim). `verification.method` names which check confirmed it, such as `AIVerificationMethod.Signature` or `AIVerificationMethod.IpList`. Only clients that run the browser SDK produce events, so a crawler that does not run JavaScript never appears. `list` narrows by `kind`, `aiAgent` (an `AIAgentId`), `aiProvider` (an `AIProvider` identifier, not the display name) and `aiPurpose`, next to `visitor` and `level`; an identifier the server does not know is answered `422` with `invalid_window`:
+A key, group or value a newer server adds stays on the object as it arrived, so it reaches your code before you upgrade. An answer missing a key the contract requires is a `FingerlyAPIError` with `code` `invalid_response`, never an object with holes.
+
+When a submission is unidentifiable (such as insufficient entropy, a genuine embedded WebView, or an unmatched high-risk Web payload), `visitor.identifiable` is false and `visitor.id` is `null`: no identifier is minted. `visitor.last_seen_at` is the visitor's previous identification, exact within the last 25 hours and otherwise to within a day; visitors are per project.
+
+Each `EventSignalGroup` has a `result` (`CheckResult`): `Found` (at least one signal counts; `fired` lists each with its `signal`, `weight` and `confidence`, and the group's `confidence` is the strongest), `NotFound` (checked and not found, which does not prove it absent; `partial` is `true` when part of the group could not run on this event) or `NotChecked` (with `reason`, a `CheckReason` such as `NoHistory`, `Learning`, `NotInReport` or `NotSupported`). `risk.score` is the sum of every `fired` weight. A group is `null` when the event did not record it, such as a group added after the event. A group a newer server adds is kept on the same object under its wire name, `signals["new_group"]`. `network.anonymity` is what the address is, while `signals` is what counted for your project, so the two can differ.
+
+`velocity` counts identifications of this visitor (`events`) and from this address (`ip_events`), and the distinct networks and countries this visitor came from, including this request's. `distinct_networks` counts at most 48, meaning 48 or more, and can rarely be one low; `distinct_countries` counts at most 16, meaning 16 or more. A dual-stack visitor that alternates between IPv4 and IPv6, or one behind a relay that rotates exits, counts each network.
+
+```ts
+import { CheckReason, CheckResult, Signal, SuspectLevel } from "@fingerly/node";
+
+const { event } = await fingerly.events.get(requestId);
+if (event.risk === null) {
+  // Not scored: decide without a score.
+} else if (event.risk.level === SuspectLevel.High) {
+  // Hold for review.
+}
+const vpn = event.signals?.vpn;
+if (vpn?.result === CheckResult.Found) {
+  // A VPN was found.
+} else if (vpn?.reason === CheckReason.NotInReport) {
+  // Not checked: the report did not carry what the group needs.
+}
+const fired = Object.values(event.signals ?? {}).flatMap((group) => group?.fired ?? []);
+if (fired.some((entry) => entry.signal === Signal.VpnPublic)) {
+  // The public VPN signal counted.
+}
+if ((event.velocity?.minutes_5.ip_events ?? 0) > 20) {
+  // Many identifications from this address in the last few minutes.
+}
+if ((event.velocity?.hours_1.distinct_countries ?? 0) > 2) {
+  // This visitor came from more than two countries in the last hour.
+}
+```
+
+The archived `document` (`EventDocument | null`, including platform-neutral `attestation: Attestation` and `risk.triggers`) arrives moments after the event: check `has_document` rather than assuming. A native `attestation` also carries `attest_skipped` (the app's reason for sending no proof) and `downgrade` (the report named an install an attested device owns).
+
+`event.visitor.kind` says what sort of client made the request (`VisitorKind`). When it is `VisitorKind.AiBot`, `event.visitor.ai` (`EventAI`) names the agent: `id` (`AIAgentId`, such as `AIAgentId.ChatgptAgent`, which is `"chatgpt-agent"`) and `provider` (`AIProvider`, such as `AIProvider.Openai`, which is `"openai"`), the values code compares; `name` and `provider_name`, display text such as `ChatGPT agent` and `OpenAI` that can change and is never compared; `purpose` (`AIPurpose`), `runtime` (`AIRuntime`), `declared`, and `verification` with `method` (`AIVerificationMethod`) and `result` (`AIVerificationResult`). `id` and `provider` are `null` when `declared` is false. They name the agent the request claims to be, so a decision to let an agent in also checks that `verification.result` is `AIVerificationResult.Pass`. On every other event `ai` is `null`. `verification.result` is `AIVerificationResult.Pass` (confirmed to come from the operator it names), `AIVerificationResult.Fail` (the name is borrowed: the request did not come from that operator) or `AIVerificationResult.NotAttempted` with method `AIVerificationMethod.None` (it could not be confirmed; the name is only the client's claim). `verification.method` names which check confirmed it, such as `AIVerificationMethod.Signature` or `AIVerificationMethod.IpList`. Only clients that run the browser SDK produce events, so a crawler that does not run JavaScript never appears. `list` narrows by `kind`, `aiAgent` (an `AIAgentId`), `aiProvider` (an `AIProvider` identifier, not the display name) and `aiPurpose`, next to `visitor` and `level`; an identifier the server does not know is answered `422` with `invalid_window`:
 
 ```ts
 import { AIAgentId, AIVerificationResult, VisitorKind } from "@fingerly/node";
@@ -111,55 +163,23 @@ const page = await fingerly.events.list({
   aiAgent: AIAgentId.ChatgptAgent,
 });
 for (const event of page.rows) {
+  const ai = event.visitor.ai;
   if (
-    event.ai?.id === AIAgentId.ChatgptAgent &&
-    event.ai.verification.result === AIVerificationResult.Pass
+    ai?.id === AIAgentId.ChatgptAgent &&
+    ai.verification.result === AIVerificationResult.Pass
   ) {
     // OpenAI's agent, verified
   }
 }
 ```
 
-`event.checks` (`Checks`) says, per group, what the server checked on this event: one entry per group that applies on the event's platform, such as `checks.vpn` or `checks.tor`, and no key for a group that does not. Each `Check` has a `result` (`CheckResult`): `Found` (with `confidence`, the strongest among the group's triggers), `NotFound` (checked and not found, which does not prove it absent; `partial` is `true` when some of the group's checks could not run on this event) or `NotChecked` (with `reason`, a `CheckReason` such as `NoHistory`, `Learning`, `NotInReport` or `NotSupported`; new reasons may appear, so let other strings through). A group a newer server adds is kept on the same object under its wire name, `checks["new_group"]`, so it reaches your code before you upgrade. `checks` is absent on an event that was not scored. `event.visitor` (`VisitorTimes`) carries `first_seen_at` and, for a returning visitor, `last_seen_at`, RFC 3339 UTC with milliseconds; visitors are per project. `event.velocity` (`Velocity`) counts identifications of this visitor (`events`) and from this address (`ip_events`), each a `VelocityWindow` of `minutes_5`, `hours_1` and `hours_24`, and the distinct networks (`distinct_networks`, an IPv4 /24 or an IPv6 /40) and countries (`distinct_countries`) this visitor came from, including this request's, as `VelocityWindow`s too. `distinct_networks` counts at most 48, meaning 48 or more, and can rarely be one low; `distinct_countries` counts at most 16, meaning 16 or more. Both are exact to the minute, while the `hours_1` and `hours_24` of `events` and `ip_events` cover at least their window and at most five minutes or an hour more. A dual-stack visitor that alternates between IPv4 and IPv6, or one behind a relay that rotates exits, counts each network. `checks`, `visitor` and `velocity` are optional, and so is each window, so read them with `?.`:
-
-```ts
-import { CheckReason, CheckResult } from "@fingerly/node";
-
-const event = await fingerly.events.get(requestId);
-const vpn = event.checks?.vpn;
-if (vpn?.result === CheckResult.Found) {
-  // A VPN was found.
-} else if (vpn?.reason === CheckReason.NotInReport) {
-  // Not checked: the report did not carry what the check needs.
-}
-if ((event.velocity?.ip_events?.minutes_5 ?? 0) > 20) {
-  // Many identifications from this address in the last few minutes.
-}
-if ((event.velocity?.distinct_countries?.hours_1 ?? 0) > 2) {
-  // This visitor came from more than two countries in the last hour.
-}
-```
-
-Every closed set of values has a runtime constant with a same-named type: `Signal`, `SuspectLevel`, `Confidence`, `CheckResult`, `CheckReason`, `EventState`, `Platform`, `SdkPlatform`, `Environment`, `Browser`, `OperatingSystem`, `AnonymityNetwork`, `DeviceKind`, `VisitorKind`, `RiskSource`, `AIAgentId`, `AIProvider`, `AIPurpose`, `AIRuntime`, `AIVerificationMethod`, `AIVerificationResult`, `AttestationState`, `AttestationStatus`, `AttestSkippedReason`, `VerifyReason`, `DeviceCheckErrorCode`, `RateLimitScope`, `WebhookEventType`, `WebhookEnvironment`, `RefusalReason` (the `reason` of an `identification.refused` webhook), `BillingStatus` (the statuses of a `billing.status_changed` webhook) and `ProxyFailureKind`. A member is its value in PascalCase, word by word (`Signal.FingerprintSuppressed` is `"fingerprint_suppressed"`), with `-` breaking words like `_` (`AIAgentId.ChatgptAgent` is `"chatgpt-agent"`, `AIProvider.MistralAi` is `"mistral-ai"`). Fields the server fills are typed open, such as `SuspectLevel | (string & {})`, so comparing with the constant or with the string both compile, and a value a newer server adds still reaches your code. `event.agent` names apps, crawlers, AI agents and tools as well as browsers, so it stays a `string`: compare it with `Browser` and let any other name through.
-
-```ts
-import { Signal, SuspectLevel } from "@fingerly/node";
-
-const event = await fingerly.events.get(requestId);
-if (event.suspect_level === SuspectLevel.High) {
-  // Hold for review.
-}
-const groups = event.triggers.map((trigger) => trigger.group);
-if (groups.includes(Signal.FingerprintSuppressed)) {
-  // The report was too thin to identify anyone.
-}
-```
+Every closed set of values has a runtime constant with a same-named type: `Signal`, `SuspectLevel`, `Confidence`, `CheckResult`, `CheckReason`, `EventState`, `StateReason`, `Platform`, `SdkPlatform`, `Environment`, `Browser`, `OperatingSystem`, `Anonymity`, `DeviceKind`, `VisitorKind`, `RiskSource`, `AIAgentId`, `AIProvider`, `AIPurpose`, `AIRuntime`, `AIVerificationMethod`, `AIVerificationResult`, `AttestationState`, `AttestationStatus`, `AttestSkippedReason`, `VerifyReason`, `DeviceCheckErrorCode`, `RateLimitScope`, `WebhookEventType`, `WebhookEnvironment`, `RefusalReason` (the `reason` of an `identification.refused` webhook), `BillingStatus` (the statuses of a `billing.status_changed` webhook) and `ProxyFailureKind`. `Signal` lists both the signal groups, the keys of `signals` such as `Signal.Vpn`, and the raw signals in `fired`, such as `Signal.VpnPublic`. A member is its value in PascalCase, word by word (`Signal.FingerprintSuppressed` is `"fingerprint_suppressed"`), with `-` breaking words like `_` (`AIAgentId.ChatgptAgent` is `"chatgpt-agent"`, `StateReason.NoIpDatabase` is `"no-ip-database"`). Fields the server fills are typed open, such as `SuspectLevel | (string & {})`, so comparing with the constant or with the string both compile, and a value a newer server adds still reaches your code. `event.device.agent.name` names apps, crawlers, AI agents and tools as well as browsers, so it stays a `string`: compare it with `Browser` and let any other name through.
 
 `get` and `list` each make one request and never retry. One deadline (`timeoutMs`, 5000 by default) covers connecting, the response and its body. Both accept an `AbortSignal` (`list` through its options) and keep the caller's abort reason. Redirects are never followed. Failures are always one of these:
 
 | Error | When | Carries |
 | --- | --- | --- |
-| `FingerlyAPIError` | any non-2xx answer, redirects included, or a 2xx that exceeds 4 MiB (`code` `response_too_large`) or is not the JSON object the API sends (`code` `invalid_response`, for example an event whose `ai` lacks a field `AIAgent` declares) | `status`, `code`, `details`, `requestId`, `retryAfter` (seconds, or `null`), `rateLimitScope` (which limit refused a `429`, such as `daily`, or `null`) |
+| `FingerlyAPIError` | any non-2xx answer, redirects included, or a 2xx that exceeds 4 MiB (`code` `response_too_large`) or is not the JSON object the API sends (`code` `invalid_response`, for example an event missing a key `EventObject` declares) | `status`, `code`, `details`, `requestId`, `retryAfter` (seconds, or `null`), `rateLimitScope` (which limit refused a `429`, such as `daily`, or `null`) |
 | `FingerlyTimeoutError` | the deadline passed | |
 | `FingerlyConnectionError` | the API could not be reached or the connection dropped mid-response; `FingerlyTimeoutError` is a kind of it | `cause` |
 
@@ -187,18 +207,18 @@ A `requestId` posted by the browser is untrusted input until your backend verifi
 | `reason` | The event is refused when |
 | --- | --- |
 | `not_found` | no event exists for the request id (`404 event_not_found`) |
-| `too_old` | `occurred_at` is more than `maxAgeSeconds` ago (300 by default), or is missing or unreadable |
+| `too_old` | `occurred_at` is more than `maxAgeSeconds` ago (300 by default), or is unreadable |
 | `tag_mismatch` | you passed `tag` and the event's `tag` is not exactly that value |
-| `unidentifiable` | `visitor_id` is `""` |
-| `unscored` | `suspect_score` is `null` |
+| `unidentifiable` | `visitor.identifiable` is false |
+| `unscored` | `risk` is `null` |
 | `already_consumed` | an earlier call consumed the event |
 
-When every other check passes, `verify` consumes the event as its last step (`POST /api/v1/events/{request_id}/consume`), so one event backs one decision and a replayed `requestId` answers `already_consumed`. Pass `consume: false` to check without consuming. `ok` is true and `reason` is `""` (`VerifyReason.Ok`) only when every check passed. `event` is the event read, `null` only for `not_found`.
+When every other check passes, `verify` consumes the event as its last step (`POST /api/v1/events/{request_id}/consume`), so one event backs one decision and a replayed `requestId` answers `already_consumed`. Pass `consume: false` to check without consuming. `ok` is true and `reason` is `""` (`VerifyReason.Ok`) only when every check passed. `event` is the `EventObject` read, `null` only for `not_found`.
 
 `verify` never judges the score: apply your own policy to the event once `ok` is true. Do not authorize an action using scores or visitor identifiers supplied by the browser. Tags correlate events; they do not replace your application's authentication. Never put a personal identifier (user ID, email, install ID, advertising ID) in a tag: the server keeps tag values in long-lived rollups. See [server-side verification](https://docs.fingerly.io/docs/server-side-verification).
 
 ```ts
-import { Signal, SuspectLevel, VerifyReason } from "@fingerly/node";
+import { CheckResult, SuspectLevel, VerifyReason } from "@fingerly/node";
 
 const { ok, reason, event } = await fingerly.events.verify(requestId, {
   maxAgeSeconds: 120,
@@ -208,9 +228,9 @@ if (!ok) {
   // reason: not_found, too_old, tag_mismatch, unidentifiable, unscored or
   // already_consumed. Step up or review.
   if (reason === VerifyReason.AlreadyConsumed) console.log("replayed request id");
-} else if (event!.suspect_level !== SuspectLevel.Low) {
+} else if (event!.risk!.level !== SuspectLevel.Low) {
   // Your policy: step up or review anything but a low score.
-} else if (event!.triggers.some((t) => t.group === Signal.AttestationFailed)) {
+} else if (event!.signals?.attestation_failed?.result === CheckResult.Found) {
   // Hardware attestation failed cryptographic or ownership verification.
 }
 ```
@@ -219,7 +239,7 @@ if (!ok) {
 
 `fingerly.events.consume(requestId)` consumes an event directly. The first call answers `{ request_id, consumed_at, first: true }`; any later one throws `FingerlyEventAlreadyConsumedError` (a kind of `FingerlyAPIError`, `status` 409, `code` `event_already_consumed`) whose `consumedAt` says when. It is one request and never retried.
 
-`project_id` on an event from `events.get`, and on every row from `events.list`, is the Fingerly project the event belongs to. It is absent when an older server does not send it.
+`project_id` on every event object is the Fingerly project the event belongs to.
 
 ## DeviceCheck bits on iOS
 
@@ -251,15 +271,33 @@ The example under [Getting started](#getting-started) calls `Fingerly.verifyWebh
 
 Verify the exact raw bytes before JSON parsing: re-serialising parsed JSON changes the digest. Signatures cover the timestamp and body, and the default replay tolerance is 300 seconds. During a signing-secret rotation any one of the first 32 comma-separated signatures may match. Verification does not deduplicate, so persist processed webhook ids. The [framework guides](#frameworks) show where each framework keeps the raw body.
 
-The `identification.completed` and `visitor.suspect` payloads carry `data.project_id`, the project the event belongs to, and `data.visitor_id` (`""` when `data.identifiable === false`); `identification.refused` carries `data.project_id` only when the refused request named a known key. The SDK verifies signatures only and does not model payload fields. After verifying, branch on the payload's `type` with `WebhookEventType`: `IdentificationCompleted`, `IdentificationRefused`, `VisitorSuspect`, `BillingStatusChanged`, `UsageDailySettled`, and `WebhookTest` for a test delivery you asked the dashboard for.
+After verifying, `parseWebhook` reads the delivery: `id` (the same on every retry, so deduplicate on it), `type`, `version`, `organization_id`, `environment` (`WebhookEnvironment`), `created_at` and `data`. Compare `type` with `WebhookEventType` and `data` narrows with it:
+
+| `type` | `data` |
+| --- | --- |
+| `IdentificationCompleted`, `VisitorSuspect` | the `EventObject`, exactly as `events.get` answers it; an event with a high `risk.level` sends both with the same `data`, so subscribe to one |
+| `IdentificationRefused` | a `Refusal`: `request_id`, `sdk_key_id`, `project_id` (`null` when the request named no key that exists), `reason` (`RefusalReason`), `status`, `retry_after_seconds`, `scope` (`RateLimitScope`) and `suppressed` |
+| `BillingStatusChanged`, `UsageDailySettled`, `WebhookTest`, and a type a newer server adds | the parsed JSON |
+
+`parseWebhook` throws a `TypeError` when the body is not a Fingerly delivery, or its `data` is not what its `type` carries.
 
 ```ts
-import { WebhookEventType } from "@fingerly/node";
+import { RefusalReason, WebhookEventType, parseWebhook } from "@fingerly/node";
 
 if (!valid) return new Response(null, { status: 400 });
-const delivery = JSON.parse(Buffer.from(rawBody).toString("utf8"));
-if (delivery.type === WebhookEventType.VisitorSuspect) {
-  // Review data.visitor_id.
+const delivery = parseWebhook(rawBody);
+switch (delivery.type) {
+  case WebhookEventType.VisitorSuspect:
+    // Review delivery.data.visitor.id, scored delivery.data.risk?.score.
+    break;
+  case WebhookEventType.IdentificationRefused:
+    if (delivery.data.reason === RefusalReason.NoCredit) {
+      // Top up.
+    }
+    break;
+  default:
+    // Not handled here.
+    break;
 }
 ```
 
@@ -311,7 +349,7 @@ The handler never throws, so your framework never turns an outage into a 500 wit
 
 When the visitor disconnects, the upstream call is cancelled and nothing is logged. The proxy key, like the secret key, is checked on the first request, so a build without secrets can load the route module.
 
-The proxy reports itself upstream as `node/0.9.0`, which the dashboard shows per proxy.
+The proxy reports itself upstream as `node/1.0.0`, which the dashboard shows per proxy.
 
 <details>
 <summary>Proxy options</summary>
@@ -605,7 +643,7 @@ The vendored synthetic contract snapshot makes tests independent of sibling repo
 <details>
 <summary>Source structure</summary>
 
-`client.ts` composes the public `Fingerly` class. `events.ts` owns event reads, verification and the list filters, and `device-check.ts` the DeviceCheck spends; `transport.ts` owns authenticated HTTP and API errors. `proxy.ts` handles the proxy path, headers and failures, and `node.ts` adapts Node servers to it. `body.ts` reads bodies under a size cap. `webhooks.ts` verifies signatures. `config.ts` validates caller-supplied options. Shared public types, errors, redaction and cancellation helpers live in `types.ts`, `errors.ts`, `redact.ts` and `deadline.ts`. `index.ts` only exposes the public API. `load()`, `createProxy()`, `createNodeProxy()` and `verifyWebhook()` are also exported as functions; `load(options)` returns a `Fingerly` instance.
+`client.ts` composes the public `Fingerly` class. `events.ts` owns event reads, verification and the list filters, and `device-check.ts` the DeviceCheck spends; `transport.ts` owns authenticated HTTP and API errors. `proxy.ts` handles the proxy path, headers and failures, and `node.ts` adapts Node servers to it. `body.ts` reads bodies under a size cap. `webhooks.ts` verifies signatures and parses deliveries, and `decode.ts` checks every answer against the event object's shape. `config.ts` validates caller-supplied options. Shared public types, errors, redaction and cancellation helpers live in `types.ts`, `errors.ts`, `redact.ts` and `deadline.ts`. `index.ts` only exposes the public API. `load()`, `createProxy()`, `createNodeProxy()`, `verifyWebhook()` and `parseWebhook()` are also exported as functions; `load(options)` returns a `Fingerly` instance.
 
 </details>
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.0
+
+- The API is stable from this release, and the SDK follows semantic
+  versioning.
+- `events.get` answers an `EventRead`: `event`, an `EventObject`, with
+  `has_document`, `consumed_at` and `document` beside it. `events.list`
+  answers an `EventList` of `EventObject` rows.
+- `EventObject` groups each fact: `visitor`, `risk`, `signals` (one
+  `EventSignalGroup` per group, with its `fired` signals), `device`, `sdk`,
+  `network` and `velocity`. Every key is always present; a key with no value
+  is `null`. A key, group or enum value a newer server adds is kept as it
+  arrived. An answer missing a key is an `invalid_response` error.
+- `parseWebhook` reads a delivery: `data` is the `EventObject` for
+  `identification.completed` and `visitor.suspect`, a `Refusal` for
+  `identification.refused`, and the parsed JSON for any other type.
+- `events.verify` answers `unidentifiable` when `visitor.identifiable` is
+  false and `unscored` when `risk` is `null`.
+- Named values: `Anonymity` (with `Anonymity.None` for an ordinary address),
+  `StateReason`, and `Signal.InstrumentationDetected` and
+  `Signal.Instrumentation`.
+
 ## 0.9.0
 
 - An event carries `checks`: one `Check` per group that applies on its
