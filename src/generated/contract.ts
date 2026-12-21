@@ -2366,6 +2366,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The organization is suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Challenges are being requested faster than the key's, the address's or the organization's rate limit allows; retry after Retry-After */
             429: {
                 headers: {
@@ -2825,6 +2834,15 @@ export interface operations {
                     "application/json": components["schemas"]["IdentifyOut"] | components["schemas"]["IdentifyBackendOut"];
                 };
             };
+            /** @description The Idempotency-Key or another header, or the body, could not be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description No usable x-api-key header was presented */
             401: {
                 headers: {
@@ -2836,6 +2854,15 @@ export interface operations {
             };
             /** @description The organization this key belongs to is not accepting traffic */
             402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The organization is suspended, or the key requires a verified attestation and the report has none */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2921,6 +2948,15 @@ export interface operations {
                     "application/json": components["schemas"]["IdentifyOut"];
                 };
             };
+            /** @description The Idempotency-Key or another header, or the body, could not be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description No usable x-api-key header was presented */
             401: {
                 headers: {
@@ -2932,6 +2968,15 @@ export interface operations {
             };
             /** @description The organization this key belongs to is not accepting traffic */
             402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The organization is suspended, or the key requires a verified attestation and the report has none */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4167,7 +4212,7 @@ export interface operations {
             query?: {
                 /** @description The project to report on */
                 project_id?: string;
-                /** @description First day, YYYY-MM-DD. Defaults to 30 days ago */
+                /** @description First day, YYYY-MM-DD. Defaults to 29 days ago, which with today makes 30 days. It does not follow to */
                 from?: string;
                 /** @description Last day, exclusive, YYYY-MM-DD. Defaults to tomorrow */
                 to?: string;
@@ -4786,7 +4831,7 @@ export interface operations {
     listSdkKeys: {
         parameters: {
             query?: {
-                /** @description The project whose keys these are */
+                /** @description The project whose keys these are. Required with a management key */
                 project_id?: string;
             };
             header?: never;
@@ -4857,7 +4902,7 @@ export interface operations {
     issueSdkKey: {
         parameters: {
             query?: {
-                /** @description The project to issue into */
+                /** @description The project to issue into. Required with a management key */
                 project_id?: string;
             };
             header?: never;
@@ -4933,6 +4978,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The project already has an active key of this kind and environment */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description The key could not be issued as described */
             422: {
                 headers: {
@@ -4956,7 +5010,7 @@ export interface operations {
     replaceNativeAppsPublicKeyMayBeUsedFrom: {
         parameters: {
             query?: {
-                /** @description The project the key belongs to */
+                /** @description The project the key belongs to. Required with a management key */
                 project_id?: string;
             };
             header?: never;
@@ -5051,7 +5105,7 @@ export interface operations {
     setWhatKeyPublicCallersAreTold: {
         parameters: {
             query?: {
-                /** @description The project the key belongs to */
+                /** @description The project the key belongs to. Required with a management key */
                 project_id?: string;
             };
             header?: never;
@@ -5066,7 +5120,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description True to withhold suspect_score and suspect_level from a browser, an app, a proxy and a hosted domain. The event is still scored and stored, and a secret key called directly still sees everything */
+                    /** @description True to withhold risk from a browser, an app, a proxy and a hosted domain. The event is still scored and stored, and a secret key called directly still sees everything */
                     hide_score?: boolean | null;
                 };
             };
@@ -5140,7 +5194,7 @@ export interface operations {
     replacePublicKeyAllowedOrigins: {
         parameters: {
             query?: {
-                /** @description The project the key belongs to */
+                /** @description The project the key belongs to. Required with a management key */
                 project_id?: string;
             };
             header?: never;
@@ -5238,7 +5292,7 @@ export interface operations {
     revokeSdkKey: {
         parameters: {
             query?: {
-                /** @description The project the key belongs to */
+                /** @description The project the key belongs to. Required with a management key */
                 project_id?: string;
             };
             header?: never;
@@ -5568,7 +5622,7 @@ export interface operations {
             query?: {
                 /** @description The project to report on */
                 project_id?: string;
-                /** @description First day, YYYY-MM-DD. Defaults to 30 days ago */
+                /** @description First day, YYYY-MM-DD. Defaults to 29 days ago, which with today makes 30 days. It does not follow to */
                 from?: string;
                 /** @description Last day, exclusive, YYYY-MM-DD. Defaults to tomorrow */
                 to?: string;
