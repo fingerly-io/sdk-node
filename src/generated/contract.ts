@@ -1860,7 +1860,7 @@ export interface components {
              * @description Why the request was refused. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            reason: "rate_limited" | "no_credit" | "app_not_allowed" | "secret_key_in_app" | "origin_not_allowed" | "app_not_configured" | "organization_suspended" | "billing_blocked";
+            reason: "rate_limited" | "no_credit" | "app_not_allowed" | "secret_key_in_app" | "origin_not_allowed" | "app_not_configured" | "organization_suspended" | "billing_blocked" | "expired_key" | "revoked_key";
             /** @description Identifies the refused request */
             request_id: string;
             /**
