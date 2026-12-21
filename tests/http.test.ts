@@ -8,6 +8,7 @@ import {
   verifyWebhook,
 } from "../src/index.js";
 import { parseRetryAfter } from "../src/transport.js";
+import { eventObject, eventRead } from "./fixtures.js";
 const key = "fly_sk_development_test";
 const proxyKey = "fly_px_development_test";
 /** The browser's public key and page origin, forwarded beside the proxy key. */
@@ -23,7 +24,7 @@ const missing = () =>
     },
     { status: 404 },
   );
-const event = { request_id: "stored", suspect_score: null };
+const event = eventRead(eventObject({ request_id: "stored" }));
 
 describe("bounded event reads", () => {
   it("defaults to the Fingerly API and does not follow redirects", async () => {
@@ -143,42 +144,63 @@ describe("bounded event reads", () => {
 });
 
 describe("reading one event", () => {
-  it("exposes the project an event belongs to", async () => {
-    const projectId = "0199a963-e400-7000-8000-0000000000a1";
-    const client = load({
-      secretKey: key,
-      fetchImpl: async () => Response.json({ ...event, project_id: projectId }),
-    });
-    const read = await client.events.get("id");
-    expect(read.project_id).toBe(projectId);
-  });
-  it("reads an event from an older server that sends no project", async () => {
+  it("answers the event object with the archive keys beside it", async () => {
     const client = load({
       secretKey: key,
       fetchImpl: async () => Response.json(event),
     });
     const read = await client.events.get("id");
-    expect(read.request_id).toBe("stored");
-    expect(read.project_id).toBeUndefined();
+    expect(read.event.project_id).toBe(event.event.project_id);
+    expect(read.event.visitor.id).toBe(event.event.visitor.id);
+    expect(read.has_document).toBe(false);
+    expect(read.consumed_at).toBeNull();
+    expect(read.document).toBeNull();
   });
-  it("exposes the project on each listed row, when sent", async () => {
-    const projectId = "0199a963-e400-7000-8000-0000000000a1";
-    const client = load({
-      secretKey: key,
-      fetchImpl: async () =>
-        Response.json({
-          rows: [{ ...event, project_id: projectId }, event],
-          page: 1,
-          page_size: 50,
-        }),
-    });
-    const page = await client.events.list();
-    expect(page.rows.map((row) => row.project_id)).toEqual([
-      projectId,
-      undefined,
-    ]);
+  it("refuses an event read or a row missing a key the contract requires", async () => {
+    const respond = (answer: unknown) =>
+      load({ secretKey: key, fetchImpl: async () => Response.json(answer) })
+        .events;
+    const unusable = { status: 200, code: "invalid_response" };
+    const without = (path: string[]) => {
+      const copy = structuredClone(event.event) as unknown as Record<
+        string,
+        Record<string, unknown>
+      >;
+      const parent = path.length === 1 ? copy : copy[path[0]!]!;
+      delete (parent as Record<string, unknown>)[path[path.length - 1]!];
+      return copy;
+    };
+    for (const path of [
+      ["project_id"],
+      ["tag"],
+      ["risk"],
+      ["signals"],
+      ["velocity"],
+      ["visitor", "identifiable"],
+      ["visitor", "ai"],
+      ["device", "agent"],
+      ["network", "anonymity"],
+    ]) {
+      const broken = without(path);
+      await expect(
+        respond({ ...event, event: broken }).get("id"),
+      ).rejects.toMatchObject(unusable);
+      await expect(
+        respond({ rows: [event.event, broken], page: 1, page_size: 50 }).list(),
+      ).rejects.toMatchObject(unusable);
+    }
+    for (const missing of ["has_document", "consumed_at", "document"]) {
+      const read: Record<string, unknown> = { ...event };
+      delete read[missing];
+      await expect(respond(read).get("id")).rejects.toMatchObject(unusable);
+    }
+    const signals = structuredClone(event.event.signals)!;
+    delete (signals as Record<string, unknown>).vpn;
+    await expect(
+      respond({ ...event, event: { ...event.event, signals } }).get("id"),
+    ).rejects.toMatchObject(unusable);
   });
-  it("refuses an AI agent that is not what AIAgent declares, on get and list", async () => {
+  it("refuses an AI agent that is not what EventAI declares, on get and list", async () => {
     const agent = {
       id: "gptbot",
       name: "GPTBot",
@@ -189,12 +211,18 @@ describe("reading one event", () => {
       declared: true,
       verification: { method: "ip_list", result: "pass" },
     };
-    const respond = (body: unknown) =>
-      load({ secretKey: key, fetchImpl: async () => Response.json(body) })
+    const withAI = (ai: unknown) => ({
+      ...event.event,
+      visitor: { ...event.event.visitor, kind: "ai_bot", ai },
+    });
+    const respond = (answer: unknown) =>
+      load({ secretKey: key, fetchImpl: async () => Response.json(answer) })
         .events;
+    const { id: _id, ...noId } = agent;
     for (const ai of [
       "GPTBot",
       [],
+      noId,
       { ...agent, name: null },
       { ...agent, id: 7 },
       { ...agent, provider: ["openai"] },
@@ -204,20 +232,28 @@ describe("reading one event", () => {
       { ...agent, verification: { method: "ip_list" } },
     ]) {
       const unusable = { status: 200, code: "invalid_response" };
-      await expect(respond({ ...event, ai }).get("id")).rejects.toMatchObject(
-        unusable,
-      );
       await expect(
-        respond({ rows: [event, { ...event, ai }] }).list(),
+        respond({ ...event, event: withAI(ai) }).get("id"),
+      ).rejects.toMatchObject(unusable);
+      await expect(
+        respond({
+          rows: [event.event, withAI(ai)],
+          page: 1,
+          page_size: 50,
+        }).list(),
       ).rejects.toMatchObject(unusable);
     }
     for (const rows of [null, undefined, {}, [null]])
-      await expect(respond({ rows }).list()).rejects.toMatchObject({
-        code: "invalid_response",
-      });
-    // An ai of null reads as absent; open values and extra fields pass.
-    const absent = await respond({ ...event, ai: null }).get("id");
-    expect("ai" in absent).toBe(false);
+      await expect(
+        respond({ rows, page: 1, page_size: 50 }).list(),
+      ).rejects.toMatchObject({ code: "invalid_response" });
+    // An undeclared agent has null id and provider; open values and extra
+    // fields pass as they arrived.
+    const undeclared = { ...agent, id: null, provider: null, declared: false };
+    expect(
+      (await respond({ ...event, event: withAI(undeclared) }).get("id")).event
+        .visitor.ai,
+    ).toEqual(undeclared);
     const open = {
       ...agent,
       id: "not-yet-an-agent",
@@ -225,7 +261,10 @@ describe("reading one event", () => {
       purpose: "quantum",
       colour: "blue",
     };
-    expect((await respond({ ...event, ai: open }).get("id")).ai).toEqual(open);
+    expect(
+      (await respond({ ...event, event: withAI(open) }).get("id")).event.visitor
+        .ai,
+    ).toEqual(open);
   });
   it("makes exactly one request and never retries, whatever comes back", async () => {
     for (const status of [400, 401, 403, 404, 429, 500]) {

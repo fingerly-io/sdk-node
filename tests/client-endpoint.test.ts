@@ -7,8 +7,10 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { load } from "../src/index.js";
+import { eventObject, eventRead } from "./fixtures.js";
 
 const secretKey = "fly_sk_development_test";
+const read = eventRead(eventObject({ request_id: "x" }));
 
 function errorOf(fn: () => unknown): Error {
   try {
@@ -81,7 +83,7 @@ describe("events client endpoint", () => {
       endpoint,
       fetchImpl: async (url) => {
         target = String(url);
-        return Response.json({ request_id: "x", suspect_score: null });
+        return Response.json(read);
       },
     });
     await client.events.get("x");
@@ -91,7 +93,7 @@ describe("events client endpoint", () => {
   describe("on a loopback API", () => {
     const api = http.createServer((_req, res) => {
       res.writeHead(200, { "content-type": "application/json" });
-      res.end('{"request_id":"x","suspect_score":null}');
+      res.end(JSON.stringify(read));
     });
     let port = 0;
     beforeAll(async () => {
@@ -104,8 +106,8 @@ describe("events client endpoint", () => {
       const endpoint = `http://127.0.0.1:${port}`;
       expect(() => load({ secretKey, endpoint })).toThrow(TypeError);
       const client = load({ secretKey, endpoint, allowInsecureLoopback: true });
-      const event = await client.events.get("x");
-      expect(event.request_id).toBe("x");
+      const answer = await client.events.get("x");
+      expect(answer.event.request_id).toBe("x");
     });
   });
 });

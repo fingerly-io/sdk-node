@@ -2,8 +2,8 @@
  * Runtime constants for the closed string values the API sends.
  *
  * Each one is an `as const` object with a same-named type, so
- * `event.suspect_level === SuspectLevel.High` and
- * `event.suspect_level === "high"` both type-check. Member names are the
+ * `event.risk?.level === SuspectLevel.High` and
+ * `event.risk?.level === "high"` both type-check. Member names are the
  * value in PascalCase, word by word: `fingerprint_suppressed` is
  * `Signal.FingerprintSuppressed`, `vpn_os_mismatch` is `Signal.VpnOsMismatch`.
  * A `-` breaks words the same way: `chatgpt-agent` is `AIAgentId.ChatgptAgent`.
@@ -16,11 +16,10 @@
 /**
  * Every signal group and raw signal identifier the API reports.
  *
- * Each event trigger carries the raw signal in `signal`, such as
- * `vpn_public`, and the group it was scored under in `group`, such as `vpn`.
- * The keys of an event's `checks` are group names. Both kinds are listed
- * here, in one type, because some names are both a group and a signal, such
- * as `device_farm`.
+ * The keys of an event's `signals` are group names, such as `vpn`; each
+ * entry in a group's `fired` carries the raw signal in `signal`, such as
+ * `vpn_public`. Both kinds are listed here, in one type, because some names
+ * are both a group and a signal, such as `device_farm`.
  */
 export const Signal = {
   Tor: "tor",
@@ -68,8 +67,8 @@ export const Signal = {
   DeviceActivityHigh: "device_activity_high",
   DeviceActivityVeryHigh: "device_activity_very_high",
   MitmAttack: "mitm_attack",
-  FridaDetected: "frida_detected",
-  Frida: "frida",
+  InstrumentationDetected: "instrumentation_detected",
+  Instrumentation: "instrumentation",
   BrowserTampering: "browser_tampering",
   Tampering: "tampering",
   AntidetectBrowser: "antidetect_browser",
@@ -113,7 +112,7 @@ export const SuspectLevel = {
 /** One of the levels in {@link SuspectLevel}. */
 export type SuspectLevel = (typeof SuspectLevel)[keyof typeof SuspectLevel];
 
-/** How strong the evidence for one trigger was. */
+/** How strong the evidence for a fired signal, or a group's strongest, was. */
 export const Confidence = {
   Low: "low",
   Medium: "medium",
@@ -123,9 +122,9 @@ export const Confidence = {
 export type Confidence = (typeof Confidence)[keyof typeof Confidence];
 
 /**
- * The `result` of one group's check on an event: `Found`, `NotFound`
+ * The `result` of one signal group on an event: `Found`, `NotFound`
  * (checked and not found, which does not prove it absent) or `NotChecked`
- * (see the check's `reason`).
+ * (see the group's `reason`).
  */
 export const CheckResult = {
   Found: "found",
@@ -136,8 +135,8 @@ export const CheckResult = {
 export type CheckResult = (typeof CheckResult)[keyof typeof CheckResult];
 
 /**
- * Why a group was not checked on an event, the `reason` of a check whose
- * result is `CheckResult.NotChecked`: `NoHistory` (the request history the
+ * Why a group was not checked on an event, the `reason` of a signal group
+ * whose result is `CheckResult.NotChecked`: `NoHistory` (the request history the
  * check needs could not be read), `Learning` (the project's learned baseline
  * is not active yet), `NotInReport` (the evidence the check needs is not in
  * this event) or `NotSupported` (Fingerly does not run the check on this
@@ -206,8 +205,8 @@ export type AttestationStatus =
  * - `NotFound`: no event for the request id (`404 event_not_found`).
  * - `TooOld`: `occurred_at` is more than `maxAgeSeconds` ago, or unreadable.
  * - `TagMismatch`: the event's `tag` is not the `tag` asked for.
- * - `Unidentifiable`: the event's `visitor_id` is empty.
- * - `Unscored`: the event's `suspect_score` is null.
+ * - `Unidentifiable`: the event's `visitor.identifiable` is false.
+ * - `Unscored`: the event's `risk` is null.
  * - `AlreadyConsumed`: an earlier call consumed the event.
  */
 export const VerifyReason = {
@@ -240,9 +239,9 @@ export type WebhookEventType =
 
 /**
  * An event's `state`: `Enriched` when it was fully processed, `Unavailable`
- * when the network lookup could not run, so it was not scored. `Pending` is
- * accepted and not yet recorded; a read answers it with the `event_pending`
- * error rather than an event.
+ * when the network lookup could not run, so it was not scored (see
+ * `state_reason`). `Pending` is accepted and not yet recorded; a read answers
+ * it with the `event_pending` error rather than an event.
  */
 export const EventState = {
   Pending: "pending",
@@ -253,9 +252,24 @@ export const EventState = {
 export type EventState = (typeof EventState)[keyof typeof EventState];
 
 /**
- * The platform an event was scored under. A React Native, Flutter or Lynx app
- * is scored under the operating system it runs on; `sdk_platform` keeps what
- * the SDK called itself.
+ * Why an event is `EventState.Unavailable`: its `state_reason`, a short
+ * stable token. `null` when the event is enriched.
+ */
+export const StateReason = {
+  NoIpDatabase: "no-ip-database",
+  ClientAddressUnusable: "client-address-unusable",
+  IpDatabaseNotLoaded: "ip-database-not-loaded",
+  IpDatabaseRecordUnreadable: "ip-database-record-unreadable",
+  NoEnricherConfigured: "no-enricher-configured",
+  Unknown: "unknown",
+} as const;
+/** One of the reasons in {@link StateReason}. */
+export type StateReason = (typeof StateReason)[keyof typeof StateReason];
+
+/**
+ * The platform an event was scored under, its `device.platform`. A React
+ * Native, Flutter or Lynx app is scored under the operating system it runs
+ * on; `sdk.platform` keeps what the SDK called itself.
  */
 export const Platform = {
   Web: "web",
@@ -275,21 +289,21 @@ export const Environment = {
 export type Environment = (typeof Environment)[keyof typeof Environment];
 
 /**
- * An event's `anonymity_network`: what the connection came through. Absent
- * for an ordinary connection.
+ * An event's `network.anonymity`: what the address is. `None` is an ordinary
+ * address.
  */
-export const AnonymityNetwork = {
+export const Anonymity = {
   Tor: "tor",
   Relay: "relay",
   Vpn: "vpn",
   Proxy: "proxy",
   Hosting: "hosting",
+  None: "none",
 } as const;
-/** One of the networks in {@link AnonymityNetwork}. */
-export type AnonymityNetwork =
-  (typeof AnonymityNetwork)[keyof typeof AnonymityNetwork];
+/** One of the values in {@link Anonymity}. */
+export type Anonymity = (typeof Anonymity)[keyof typeof Anonymity];
 
-/** An event's `device_kind`. `Server` is a client with no device at all. */
+/** An event's `device.kind`. `Server` is a client with no device at all. */
 export const DeviceKind = {
   Desktop: "desktop",
   Mobile: "mobile",
@@ -300,7 +314,8 @@ export const DeviceKind = {
 export type DeviceKind = (typeof DeviceKind)[keyof typeof DeviceKind];
 
 /**
- * An event's `visitor_kind`: what sort of client made the request.
+ * An event's `visitor.kind`, or an agent sightings answer's `visitor_kind`:
+ * what sort of client made the request.
  *
  * - `Unknown`: only in an agent sightings answer: a request the server could
  *   not use; ttl 0, never remembered. An event never carries it.
@@ -492,9 +507,9 @@ export type ProxyFailureKind =
   (typeof ProxyFailureKind)[keyof typeof ProxyFailureKind];
 
 /**
- * The browsers `agent` can name. That field also names apps, crawlers, AI
- * agents and tools, so it is not a closed set: compare with these and let any
- * other value through.
+ * The browsers `device.agent.name` can name. That field also names apps,
+ * crawlers, AI agents and tools, so it is not a closed set: compare with
+ * these and let any other value through.
  */
 export const Browser = {
   /** Brave. */
@@ -524,7 +539,7 @@ export const Browser = {
 export type Browser = (typeof Browser)[keyof typeof Browser];
 
 /**
- * The operating systems `os` can name, without a release.
+ * The operating systems `device.os` can name, without a release.
  */
 export const OperatingSystem = {
   /** Android. */
@@ -545,8 +560,8 @@ export type OperatingSystem =
   (typeof OperatingSystem)[keyof typeof OperatingSystem];
 
 /**
- * The SDKs `sdk_platform` can name. It is finer than the scoring profile in
- * `platform`: a Flutter app on iOS is scored as iOS.
+ * The SDKs `sdk.platform` can name. It is finer than the scoring profile in
+ * `device.platform`: a Flutter app on iOS is scored as iOS.
  */
 export const SdkPlatform = {
   /** The browser SDK, and the framework packages built on it. */

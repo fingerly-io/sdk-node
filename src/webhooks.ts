@@ -1,5 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { VerifyWebhookOptions } from "./types.js";
+import {
+  acceptEventObject,
+  acceptRefusal,
+  acceptWebhookEnvelope,
+  isObject,
+} from "./decode.js";
+import { WebhookEventType } from "./enums.js";
+import type { VerifyWebhookOptions, WebhookEvent } from "./types.js";
 
 const DEFAULT_TOLERANCE_SECONDS = 300;
 
@@ -47,6 +54,53 @@ export function verifyWebhook(options: VerifyWebhookOptions): boolean {
   return signature
     .split(",", MAX_SIGNATURES)
     .some((candidate) => matches(candidate, expected));
+}
+
+/**
+ * Parses a webhook delivery: the envelope, with `data` typed by `type`.
+ *
+ * `data` is the event object for `identification.completed` and
+ * `visitor.suspect`, a `Refusal` for `identification.refused`, and the parsed
+ * JSON for any other type. Keys the SDK does not name are kept as they
+ * arrived.
+ *
+ * Verify the bytes with {@link verifyWebhook} first: parsing an unverified
+ * body is trusting whoever sent it.
+ *
+ * @param payload The raw delivery body.
+ * @throws {TypeError} If the body is not a Fingerly webhook delivery, or its
+ *   `data` is not what its `type` carries.
+ */
+export function parseWebhook(payload: string | Uint8Array): WebhookEvent {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(
+      typeof payload === "string"
+        ? payload
+        : new TextDecoder("utf-8", { fatal: true }).decode(payload),
+    );
+  } catch {
+    throw new TypeError("Not a Fingerly webhook delivery");
+  }
+  if (!acceptWebhookEnvelope(parsed))
+    throw new TypeError("Not a Fingerly webhook delivery");
+  const envelope = parsed as Record<string, unknown>;
+  const data = envelope.data;
+  switch (envelope.type) {
+    case WebhookEventType.IdentificationCompleted:
+    case WebhookEventType.VisitorSuspect:
+      if (!acceptEventObject(data))
+        throw new TypeError(`${envelope.type} data is not an event object`);
+      break;
+    case WebhookEventType.IdentificationRefused:
+      if (!acceptRefusal(data))
+        throw new TypeError(`${envelope.type} data is not a refusal`);
+      break;
+    default:
+      if (!isObject(data))
+        throw new TypeError("Not a Fingerly webhook delivery");
+  }
+  return envelope as unknown as WebhookEvent;
 }
 
 /** Rejects replays: the signed time must be within tolerance of now. */

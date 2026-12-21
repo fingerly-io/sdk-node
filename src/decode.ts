@@ -1,11 +1,4 @@
-import type {
-  AIAgent,
-  Check,
-  Checks,
-  Velocity,
-  VelocityWindow,
-  VisitorTimes,
-} from "./types.js";
+import type { AIAgent } from "./types.js";
 
 /** True for a JSON object: not null and not an array. */
 export function isObject(value: unknown): value is Record<string, unknown> {
@@ -35,11 +28,11 @@ export function callHook<T>(hook: (value: T) => void, value: T): void {
 }
 
 /**
- * An `ai` object as {@link AIAgent} declares it, copied field by field, or
- * null when a required field is missing or a field is of the wrong type.
- * `id` and `provider` are optional (an undeclared agent has neither) and are
- * copied only when present. Values stay open: an unknown id, provider,
- * purpose or method is kept as the string it is.
+ * An `ai` object of an agent sightings answer as {@link AIAgent} declares
+ * it, copied field by field, or null when a required field is missing or a
+ * field is of the wrong type. `id` and `provider` are optional (an undeclared
+ * agent has neither) and are copied only when present. Values stay open: an
+ * unknown id, provider, purpose or method is kept as the string it is.
  */
 export function decodeAIAgent(value: unknown): AIAgent | null {
   if (!isObject(value)) return null;
@@ -83,123 +76,210 @@ function optionalString(value: unknown): boolean {
   return value === undefined || value === null || typeof value === "string";
 }
 
-/**
- * Whether an event as read from the API keeps what `Event` promises about
- * its AI agent: `ai` absent, or a complete agent. An `ai` of null is
- * removed, since the type says absent.
+/*
+ * Checks of the event object. Every key the contract names must be present
+ * with its type; a nullable key may be `null`, never missing. Enum values are
+ * checked only as strings, so a value a newer server adds passes. Keys the
+ * SDK does not name are left on the object as they arrived. Nothing is
+ * copied or changed: an answer that passes is handed on as it is, and one
+ * that fails is the SDK's `invalid_response` error.
  */
-export function acceptEvent(event: Record<string, unknown>): boolean {
-  normalizeEvent(event);
-  if (!("ai" in event)) return true;
-  if (event.ai === null || event.ai === undefined) {
-    delete event.ai;
-    return true;
-  }
-  return decodeAIAgent(event.ai) !== null;
-}
+type Check = (value: unknown) => boolean;
 
-/**
- * Brings the optional `checks`, `visitor`, `velocity` and trigger `group`
- * fields to what `Event` declares, in place. Each is optional, so a null or
- * malformed value is removed rather than handed on: a bad check entry or
- * velocity window goes, and the rest stay. Unknown group keys and unknown
- * result or reason strings are kept as they are.
- */
-function normalizeEvent(event: Record<string, unknown>): void {
-  if ("checks" in event) {
-    const checks = decodeChecks(event.checks);
-    if (checks === null) delete event.checks;
-    else event.checks = checks;
-  }
-  if ("visitor" in event) {
-    const visitor = decodeVisitorTimes(event.visitor);
-    if (visitor === null) delete event.visitor;
-    else event.visitor = visitor;
-  }
-  if ("velocity" in event) {
-    const velocity = decodeVelocity(event.velocity);
-    if (velocity === null) delete event.velocity;
-    else event.velocity = velocity;
-  }
-  if (Array.isArray(event.triggers))
-    for (const trigger of event.triggers)
-      if (
-        isObject(trigger) &&
-        "group" in trigger &&
-        typeof trigger.group !== "string"
-      )
-        delete trigger.group;
+const string: Check = (value) => typeof value === "string";
+const boolean: Check = (value) => typeof value === "boolean";
+const integer: Check = (value) =>
+  typeof value === "number" && Number.isSafeInteger(value);
+const count: Check = (value) => integer(value) && (value as number) >= 0;
+const nullable =
+  (check: Check): Check =>
+  (value) =>
+    value === null || check(value);
+const list =
+  (check: Check): Check =>
+  (value) =>
+    Array.isArray(value) && value.every(check);
+
+const own = (object: Record<string, unknown>, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(object, key);
+
+/** An object with every key in `fields`, each passing its check. */
+function shape(fields: Record<string, Check>): Check {
+  const entries = Object.entries(fields);
+  return (value) =>
+    isObject(value) &&
+    entries.every(([key, check]) => own(value, key) && check(value[key]));
 }
 
 /**
- * A `checks` object with every well-formed entry, known group or not, or
- * null when it is not an object. An entry needs a string `result`; a
- * `reason`, `confidence` or `partial` of the wrong type is left out.
+ * The 36 signal groups the SDK names, each a key on every scored event. A
+ * test keeps this list equal to the contract's.
  */
-function decodeChecks(value: unknown): Checks | null {
-  if (!isObject(value)) return null;
-  const entries: Array<[string, Check]> = [];
-  for (const [group, entry] of Object.entries(value)) {
-    if (!isObject(entry) || typeof entry.result !== "string") continue;
-    const { result, reason, confidence, partial } = entry;
-    entries.push([
-      group,
-      {
-        result,
-        ...(typeof reason === "string" ? { reason } : {}),
-        ...(typeof confidence === "string" ? { confidence } : {}),
-        ...(typeof partial === "boolean" ? { partial } : {}),
-      },
-    ]);
-  }
-  // fromEntries defines each key as an own property, so even a key such as
-  // `__proto__` stays data and never changes the object's prototype.
-  return Object.fromEntries(entries);
-}
+export const SIGNAL_GROUPS = [
+  "tor",
+  "ios_simulator",
+  "mitm_attack",
+  "instrumentation_detected",
+  "virtual_machine",
+  "remote_control",
+  "datacenter_proxy",
+  "ip_blocklist",
+  "rooted_device",
+  "bootloader_unlocked",
+  "jailbroken_device",
+  "android_emulator",
+  "cloned_app",
+  "browser_tampering",
+  "fingerprint_suppressed",
+  "identity_obfuscated",
+  "developer_tools",
+  "device_farm",
+  "bot",
+  "ip_reputation",
+  "residential_proxy",
+  "privacy_settings",
+  "embedded_web_view",
+  "high_activity",
+  "location_spoofing",
+  "vpn",
+  "incognito_mode",
+  "active_call",
+  "attestation_missing",
+  "attestation_failed",
+  "device_inconsistent",
+  "report_incomplete",
+  "custom_root_ca",
+  "secondary_user_profile",
+  "private_profile",
+  "network_anomaly",
+] as const;
 
-function decodeVisitorTimes(value: unknown): VisitorTimes | null {
-  if (!isObject(value) || typeof value.first_seen_at !== "string") return null;
-  const { first_seen_at, last_seen_at } = value;
-  return {
-    first_seen_at,
-    ...(typeof last_seen_at === "string" ? { last_seen_at } : {}),
-  };
-}
+const firedSignal = shape({
+  signal: string,
+  weight: integer,
+  confidence: nullable(string),
+});
 
-function decodeVelocity(value: unknown): Velocity | null {
-  if (!isObject(value)) return null;
-  const events = decodeVelocityWindow(value.events);
-  const ipEvents = decodeVelocityWindow(value.ip_events);
-  const distinctNetworks = decodeVelocityWindow(value.distinct_networks);
-  const distinctCountries = decodeVelocityWindow(value.distinct_countries);
-  return {
-    ...(events !== null ? { events } : {}),
-    ...(ipEvents !== null ? { ip_events: ipEvents } : {}),
-    ...(distinctNetworks !== null
-      ? { distinct_networks: distinctNetworks }
-      : {}),
-    ...(distinctCountries !== null
-      ? { distinct_countries: distinctCountries }
-      : {}),
-  };
-}
+const signalGroup = shape({
+  result: string,
+  confidence: nullable(string),
+  partial: boolean,
+  reason: nullable(string),
+  fired: list(firedSignal),
+});
 
-function decodeVelocityWindow(value: unknown): VelocityWindow | null {
-  if (!isObject(value)) return null;
-  const { minutes_5, hours_1, hours_24 } = value;
-  if (!isCount(minutes_5) || !isCount(hours_1) || !isCount(hours_24))
-    return null;
-  return { minutes_5, hours_1, hours_24 };
-}
+/**
+ * Every named group present, and every key, named or not, a group entry or
+ * `null`: a group a newer server adds has the same shape.
+ */
+const signals: Check = (value) =>
+  isObject(value) &&
+  SIGNAL_GROUPS.every((group) => own(value, group)) &&
+  Object.values(value).every(nullable(signalGroup));
 
-function isCount(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
+const velocityWindow = shape({
+  events: nullable(count),
+  ip_events: nullable(count),
+  distinct_networks: nullable(count),
+  distinct_countries: nullable(count),
+});
 
-/** Whether a page of events has its rows, each an acceptable event. */
-export function acceptEventPage(page: Record<string, unknown>): boolean {
-  return (
-    Array.isArray(page.rows) &&
-    page.rows.every((row) => isObject(row) && acceptEvent(row))
-  );
-}
+const eventAI = shape({
+  id: nullable(string),
+  name: string,
+  provider: nullable(string),
+  provider_name: string,
+  purpose: string,
+  runtime: string,
+  declared: boolean,
+  verification: shape({ method: string, result: string }),
+});
+
+const eventObject = shape({
+  request_id: string,
+  project_id: string,
+  occurred_at: string,
+  environment: string,
+  origin: nullable(string),
+  tag: nullable(string),
+  state: string,
+  state_reason: nullable(string),
+  page: nullable(shape({ host: string, path: string })),
+  visitor: shape({
+    id: nullable(string),
+    kind: string,
+    identifiable: boolean,
+    is_new: boolean,
+    confidence: count,
+    first_seen_at: nullable(string),
+    last_seen_at: nullable(string),
+    ai: nullable(eventAI),
+  }),
+  risk: nullable(
+    shape({ score: count, level: string, threshold: nullable(count) }),
+  ),
+  signals: nullable(signals),
+  device: shape({
+    platform: string,
+    kind: nullable(string),
+    os: nullable(string),
+    agent: nullable(shape({ name: string, version: nullable(string) })),
+  }),
+  sdk: shape({ platform: string, version: string, key_id: string }),
+  network: nullable(
+    shape({
+      ip_network: string,
+      asn: nullable(shape({ number: count, name: nullable(string) })),
+      location: nullable(shape({ country_code: string, country_name: string })),
+      anonymity: nullable(string),
+    }),
+  ),
+  velocity: nullable(
+    shape({
+      minutes_5: velocityWindow,
+      hours_1: velocityWindow,
+      hours_24: velocityWindow,
+    }),
+  ),
+});
+
+const refusal = shape({
+  request_id: string,
+  sdk_key_id: string,
+  project_id: nullable(string),
+  reason: string,
+  status: integer,
+  retry_after_seconds: nullable(count),
+  scope: nullable(string),
+  suppressed: count,
+});
+
+/** Whether a value is a complete event object. */
+export const acceptEventObject: (value: unknown) => boolean = eventObject;
+
+/** Whether a value is a complete `identification.refused` payload. */
+export const acceptRefusal: (value: unknown) => boolean = refusal;
+
+/** Whether an event read has the event and the three keys beside it. */
+export const acceptEventRead: (body: Record<string, unknown>) => boolean =
+  shape({
+    event: eventObject,
+    has_document: boolean,
+    consumed_at: nullable(string),
+    document: nullable(isObject),
+  });
+
+/** Whether a page of events has its rows, each a complete event object. */
+export const acceptEventList: (body: Record<string, unknown>) => boolean =
+  shape({ rows: list(eventObject), page: count, page_size: count });
+
+/** Whether a value is a webhook envelope; its `data` is checked by its type. */
+export const acceptWebhookEnvelope: (value: unknown) => boolean = shape({
+  id: string,
+  type: string,
+  version: integer,
+  organization_id: string,
+  environment: string,
+  created_at: string,
+  data: () => true,
+});

@@ -2,8 +2,19 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { Fingerly, EventsClient, FingerlyProxy, load } from "../src/index.js";
+import { eventObject, eventRead } from "./fixtures.js";
 
 const secretKey = "fly_sk_development_test";
+
+/** One body that is a usable event read, event list and sightings answer. */
+const everyAnswer = JSON.stringify({
+  ...eventRead(),
+  rows: [],
+  page: 1,
+  page_size: 50,
+  rules_version: "r",
+  items: [],
+});
 
 describe("Fingerly class API", () => {
   it("composes an events client and keeps load compatible", async () => {
@@ -11,13 +22,13 @@ describe("Fingerly class API", () => {
       .fn<typeof fetch>()
       .mockResolvedValue(
         new Response(
-          JSON.stringify({ request_id: "request-1", suspect_score: 0 }),
+          JSON.stringify(eventRead(eventObject({ request_id: "request-1" }))),
         ),
       );
     const client = new Fingerly({ secretKey, fetchImpl });
     expect(client.events).toBeInstanceOf(EventsClient);
     expect(await client.events.get("request-1")).toMatchObject({
-      suspect_score: 0,
+      event: { request_id: "request-1" },
     });
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       "https://api.fingerly.io/api/v1/events/request-1",
@@ -30,7 +41,7 @@ describe("Fingerly class API", () => {
     // A framework patches fetch after the module that made the client loaded.
     const patched = vi
       .fn<typeof fetch>()
-      .mockResolvedValue(new Response('{"rows":[]}'));
+      .mockResolvedValue(new Response(everyAnswer));
     vi.stubGlobal("fetch", patched);
     try {
       await client.events.list();
@@ -106,7 +117,7 @@ describe("API version configuration", () => {
   it("uses the constructor version for every event request", async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
-      .mockImplementation(async () => new Response('{"rows":[]}'));
+      .mockImplementation(async () => new Response(everyAnswer));
     const client = new Fingerly({ secretKey, apiVersion: "v2", fetchImpl });
     await client.events.get("request-1");
     await client.events.list({ limit: 10 });
@@ -119,9 +130,7 @@ describe("API version configuration", () => {
   it("names itself fingerly-node and its version on every call", async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
-      .mockImplementation(
-        async () => new Response('{"rows":[],"rules_version":"r","items":[]}'),
-      );
+      .mockImplementation(async () => new Response(everyAnswer));
     const client = new Fingerly({ secretKey, fetchImpl });
     await client.events.get("request-1");
     await client.events.list();

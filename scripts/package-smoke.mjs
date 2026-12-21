@@ -33,7 +33,7 @@ try {
     ],
     { cwd: work, stdio: "inherit" },
   );
-  const assertions = `if (typeof sdk.Fingerly !== 'function' || typeof sdk.Fingerly.verifyWebhook !== 'function' || typeof sdk.Fingerly.createProxy !== 'function') throw new Error('Missing class API'); if (typeof sdk.load !== 'function' || typeof sdk.createProxy !== 'function' || typeof sdk.verifyWebhook !== 'function' || typeof sdk.FingerlyTimeoutError !== 'function') throw new Error('Missing exports'); const c = new sdk.Fingerly({secretKey:'fly_sk_development_smoke'}); if(typeof c.events.get !== 'function' || typeof c.events.list !== 'function') throw new Error('Missing event reads'); if (typeof c.agents.sightings !== 'function' || typeof sdk.createAgentSightings !== 'function' || sdk.AgentSightings.Unknown.visitor_kind !== '') throw new Error('Missing agent sightings'); if (sdk.SuspectLevel.High !== 'high' || sdk.Signal.FingerprintSuppressed !== 'fingerprint_suppressed' || sdk.WebhookEventType.VisitorSuspect !== 'visitor.suspect') throw new Error('Missing enum constants');`;
+  const assertions = `if (typeof sdk.Fingerly !== 'function' || typeof sdk.Fingerly.verifyWebhook !== 'function' || typeof sdk.Fingerly.createProxy !== 'function') throw new Error('Missing class API'); if (typeof sdk.load !== 'function' || typeof sdk.createProxy !== 'function' || typeof sdk.verifyWebhook !== 'function' || typeof sdk.parseWebhook !== 'function' || typeof sdk.FingerlyTimeoutError !== 'function') throw new Error('Missing exports'); const c = new sdk.Fingerly({secretKey:'fly_sk_development_smoke'}); if(typeof c.events.get !== 'function' || typeof c.events.list !== 'function') throw new Error('Missing event reads'); if (typeof c.agents.sightings !== 'function' || typeof sdk.createAgentSightings !== 'function' || sdk.AgentSightings.Unknown.visitor_kind !== '') throw new Error('Missing agent sightings'); if (sdk.SuspectLevel.High !== 'high' || sdk.Signal.FingerprintSuppressed !== 'fingerprint_suppressed' || sdk.WebhookEventType.VisitorSuspect !== 'visitor.suspect' || sdk.Anonymity.None !== 'none' || sdk.StateReason.NoIpDatabase !== 'no-ip-database') throw new Error('Missing enum constants');`;
   execFileSync(
     process.execPath,
     [
@@ -65,17 +65,23 @@ try {
   // Types must resolve for both module systems under every resolution mode a
   // customer may use; a CommonJS project once got the ESM declarations.
   const tsc = resolve("node_modules/typescript/bin/tsc");
-  const usage = `import { Fingerly, createProxy, FingerlyAPIError, SuspectLevel } from "@fingerly/node";
-import type { Event } from "@fingerly/node";
+  const usage = `import { Fingerly, createProxy, parseWebhook, FingerlyAPIError, SuspectLevel, WebhookEventType } from "@fingerly/node";
+import type { EventObject, EventRead } from "@fingerly/node";
 export const client: Fingerly = new Fingerly({ secretKey: "fly_sk_development_x" });
 export const handler: (request: Request) => Promise<Response> = createProxy({
   proxyKey: "fly_px_development_x",
   clientIp: () => "203.0.113.1",
 });
 export const isError = (e: unknown): boolean => e instanceof FingerlyAPIError;
-export type Read = Event;
-export const isHigh = (event: Event): boolean =>
-  event.suspect_level === SuspectLevel.High || event.suspect_level === "high";
+export type Read = EventRead;
+export const isHigh = (event: EventObject): boolean =>
+  event.risk?.level === SuspectLevel.High || event.risk?.level === "high";
+export const visitorOf = (body: string): string | null => {
+  const delivery = parseWebhook(body);
+  return delivery.type === WebhookEventType.IdentificationCompleted
+    ? delivery.data.visitor.id
+    : null;
+};
 export const level: SuspectLevel = SuspectLevel.Low;
 `;
   for (const [type, module, moduleResolution] of [

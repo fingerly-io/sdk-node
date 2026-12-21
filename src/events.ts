@@ -1,15 +1,16 @@
 import { positiveInt } from "./config.js";
-import { acceptEvent, acceptEventPage } from "./decode.js";
+import { acceptEventList, acceptEventRead } from "./decode.js";
 import {
   FingerlyAPIError,
   FingerlyEventAlreadyConsumedError,
 } from "./errors.js";
 import type { APITransport } from "./transport.js";
 import type {
-  Event,
   EventConsumption,
+  EventList,
   EventListOptions,
-  EventPage,
+  EventObject,
+  EventRead,
   VerifyOptions,
   VerifyResult,
 } from "./types.js";
@@ -23,10 +24,13 @@ export class EventsClient {
   constructor(private readonly transport: APITransport) {}
 
   /**
-   * Fetches one event by request id.
+   * Fetches one event by request id: the event object, with `has_document`,
+   * `consumed_at` and the archived `document` beside it.
    *
    * @param requestId The `request_id` returned by identification.
    * @param signal Caller cancellation.
+   * @throws {FingerlyAPIError} `invalid_response` when the answer is not a
+   *   complete event read.
    * @throws {FingerlyAPIError} `404 event_pending` (`isPending`, with
    *   `retryAfter`) if the request id was accepted but the event is not
    *   recorded yet; `404 event_not_found` if it was never issued or is past
@@ -34,14 +38,14 @@ export class EventsClient {
    * @throws {TypeError} If `requestId` is empty, `.` or `..`; no request is
    *   sent.
    */
-  get(requestId: string, signal?: AbortSignal): Promise<Event> {
+  get(requestId: string, signal?: AbortSignal): Promise<EventRead> {
     let path: string;
     try {
       path = eventPath(requestId);
     } catch (error) {
       return Promise.reject(error);
     }
-    return this.transport.get<Event>(path, signal, acceptEvent);
+    return this.transport.get<EventRead>(path, signal, acceptEventRead);
   }
 
   /**
@@ -68,8 +72,9 @@ export class EventsClient {
 
   /**
    * Reads an event handed over by a client and checks, in this order, that it
-   * exists, is at most `maxAgeSeconds` old, carries `tag` (when given), is
-   * identifiable and was scored. Only when all of them pass, and `consume` is
+   * exists, is at most `maxAgeSeconds` old (`occurred_at`), carries `tag`
+   * (when given), is identifiable (`visitor.identifiable`) and was scored
+   * (`risk` is not null). Only when all of them pass, and `consume` is
    * not false, it consumes the event, so one event backs one decision.
    *
    * It never judges the score: apply your own policy to `result.event` when
@@ -99,30 +104,28 @@ export class EventsClient {
       throw new TypeError("consume must be a boolean");
     eventPath(requestId);
 
-    let event: Event;
+    let event: EventObject;
     try {
-      event = await this.get(requestId, options.signal);
+      event = (await this.get(requestId, options.signal)).event;
     } catch (error) {
       if (isCode(error, 404, "event_not_found"))
         return { ok: false, reason: "not_found", event: null };
       throw error;
     }
 
-    const occurredAt =
-      typeof event.occurred_at === "string" && RFC3339.test(event.occurred_at)
-        ? Date.parse(event.occurred_at)
-        : Number.NaN;
+    const occurredAt = RFC3339.test(event.occurred_at)
+      ? Date.parse(event.occurred_at)
+      : Number.NaN;
     if (
       Number.isNaN(occurredAt) ||
       Date.now() - occurredAt > maxAgeSeconds * 1000
     )
       return { ok: false, reason: "too_old", event };
-    if (options.tag !== undefined && (event.tag ?? "") !== options.tag)
+    if (options.tag !== undefined && event.tag !== options.tag)
       return { ok: false, reason: "tag_mismatch", event };
-    if (!event.visitor_id)
+    if (!event.visitor.identifiable)
       return { ok: false, reason: "unidentifiable", event };
-    if (event.suspect_score === null || event.suspect_score === undefined)
-      return { ok: false, reason: "unscored", event };
+    if (event.risk === null) return { ok: false, reason: "unscored", event };
 
     if (options.consume !== false)
       try {
@@ -138,12 +141,14 @@ export class EventsClient {
   }
 
   /**
-   * Lists events within the retention window, newest first.
+   * Lists events within the retention window, newest first, as event objects.
    *
    * @param query Filters; omitted ones are not sent and the server defaults.
+   * @throws {FingerlyAPIError} `invalid_response` when the answer is not a
+   *   page of complete event objects.
    * @throws {TypeError} If a date, page or limit is not usable.
    */
-  list(query: EventListOptions = {}): Promise<EventPage> {
+  list(query: EventListOptions = {}): Promise<EventList> {
     const params = new URLSearchParams();
     if (query.from !== undefined)
       params.set("from", rfc3339(query.from, "from"));
@@ -162,10 +167,10 @@ export class EventsClient {
       params.set("ai_purpose", query.aiPurpose);
 
     const search = params.toString();
-    return this.transport.get<EventPage>(
+    return this.transport.get<EventList>(
       search ? `/events?${search}` : "/events",
       query.signal,
-      acceptEventPage,
+      acceptEventList,
     );
   }
 }

@@ -4,7 +4,8 @@ import {
   FingerlyAPIError,
   FingerlyEventAlreadyConsumedError,
 } from "../src/index.js";
-import type { Event, VerifyReason } from "../src/index.js";
+import type { EventObject, EventRead, VerifyReason } from "../src/index.js";
+import { eventObject, eventRead } from "./fixtures.js";
 
 const secretKey = "fly_sk_development_test";
 const id = "01a1e665-198c-760c-abf9-3666cb1c8e85";
@@ -33,24 +34,36 @@ const consumedEnvelope = () =>
 const consumed = () =>
   Response.json({ request_id: id, consumed_at: consumedAt, first: true });
 
-function event(overrides: Partial<Event> = {}, ageSeconds = 10): Event {
-  return {
-    request_id: id,
-    occurred_at: new Date(Date.now() - ageSeconds * 1000).toISOString(),
-    environment: "development",
-    has_document: false,
-    platform: "web",
-    sdk_platform: "web",
-    sdk_version: "0.3.0",
-    state: "scored",
-    visitor_id: "v_123",
-    suspect_score: 12,
-    suspect_level: "low",
-    tag: "signup:s1",
-    triggers: [],
-    ...overrides,
-  } as Event;
+/** An event read of a fresh, tagged, identified and scored event. */
+function event(
+  overrides: Partial<EventObject> = {},
+  ageSeconds = 10,
+): EventRead {
+  return eventRead(
+    eventObject({
+      request_id: id,
+      occurred_at: new Date(Date.now() - ageSeconds * 1000).toISOString(),
+      tag: "signup:s1",
+      ...overrides,
+    }),
+  );
 }
+
+/** The visitor of a report that carried too little to identify anyone. */
+const unidentifiable: Partial<EventObject> = {
+  visitor: {
+    ...eventObject().visitor,
+    id: null,
+    identifiable: false,
+    is_new: false,
+    confidence: 0,
+    first_seen_at: null,
+    last_seen_at: null,
+  },
+};
+
+/** An event that was not scored. */
+const unscored: Partial<EventObject> = { risk: null, signals: null };
 
 /** A client whose mock fetch routes on method and path. */
 function api(options: { get?: () => Response; consume?: () => Response }) {
@@ -156,7 +169,10 @@ describe("events.verify", () => {
     expect(result).toEqual({
       ok: true,
       reason: "",
-      event: expect.objectContaining({ request_id: id, visitor_id: "v_123" }),
+      event: expect.objectContaining({
+        request_id: id,
+        visitor: expect.objectContaining({ identifiable: true }),
+      }),
     });
     expect(calls.map((call) => call.method)).toEqual(["GET", "POST"]);
     expect(calls[1]).toEqual({
@@ -176,11 +192,13 @@ describe("events.verify", () => {
   it("leaves the score policy to the caller", async () => {
     const { fingerly } = api({
       get: () =>
-        Response.json(event({ suspect_score: 99, suspect_level: "high" })),
+        Response.json(
+          event({ risk: { score: 99, level: "high", threshold: 40 } }),
+        ),
     });
     const result = await fingerly.events.verify(id);
     expect(result).toMatchObject({ ok: true, reason: "" });
-    expect(result.event?.suspect_level).toBe("high");
+    expect(result.event?.risk?.level).toBe("high");
   });
 
   const refusals: Array<
@@ -200,12 +218,6 @@ describe("events.verify", () => {
       {},
     ],
     [
-      "a missing occurred_at",
-      "too_old",
-      () => Response.json(event({ occurred_at: undefined as never })),
-      {},
-    ],
-    [
       "another tag",
       "tag_mismatch",
       () => Response.json(event()),
@@ -214,27 +226,16 @@ describe("events.verify", () => {
     [
       "an untagged event",
       "tag_mismatch",
-      () => Response.json(event({ tag: undefined as never })),
+      () => Response.json(event({ tag: null })),
       { tag: "signup:s1" },
     ],
     [
-      "an empty visitor_id",
+      "an unidentifiable visitor",
       "unidentifiable",
-      () => Response.json(event({ visitor_id: "" })),
+      () => Response.json(event(unidentifiable)),
       {},
     ],
-    [
-      "a null suspect_score",
-      "unscored",
-      () => Response.json(event({ suspect_score: null })),
-      {},
-    ],
-    [
-      "a missing suspect_score",
-      "unscored",
-      () => Response.json(event({ suspect_score: undefined as never })),
-      {},
-    ],
+    ["a null risk", "unscored", () => Response.json(event(unscored)), {}],
   ];
   for (const [name, reason, get, options] of refusals)
     it(`refuses ${name} with ${reason} and never consumes`, async () => {
@@ -277,7 +278,7 @@ describe("events.verify", () => {
     const { fingerly } = api({
       get: () =>
         Response.json(
-          event({ tag: "other", visitor_id: "", suspect_score: null }, 400),
+          event({ tag: "other", ...unidentifiable, ...unscored }, 400),
         ),
     });
     expect((await fingerly.events.verify(id, { tag: "x" })).reason).toBe(
@@ -288,9 +289,7 @@ describe("events.verify", () => {
   it("checks in order: tag before identity and score", async () => {
     const { fingerly } = api({
       get: () =>
-        Response.json(
-          event({ tag: "other", visitor_id: "", suspect_score: null }),
-        ),
+        Response.json(event({ tag: "other", ...unidentifiable, ...unscored })),
     });
     expect((await fingerly.events.verify(id, { tag: "x" })).reason).toBe(
       "tag_mismatch",
@@ -299,14 +298,14 @@ describe("events.verify", () => {
 
   it("checks in order: identity before score", async () => {
     const { fingerly } = api({
-      get: () => Response.json(event({ visitor_id: "", suspect_score: null })),
+      get: () => Response.json(event({ ...unidentifiable, ...unscored })),
     });
     expect((await fingerly.events.verify(id)).reason).toBe("unidentifiable");
   });
 
   it("ignores the tag when none is asked for", async () => {
     const { fingerly } = api({
-      get: () => Response.json(event({ tag: undefined as never })),
+      get: () => Response.json(event({ tag: null })),
     });
     expect((await fingerly.events.verify(id)).ok).toBe(true);
   });
@@ -341,6 +340,19 @@ describe("events.verify", () => {
     expect(error).toBeInstanceOf(FingerlyAPIError);
     expect(error.isPending).toBe(true);
     expect(consumes()).toBe(0);
+  });
+
+  it("raises invalid_response for an event without a key it reads, and never consumes", async () => {
+    for (const key of ["occurred_at", "tag", "visitor", "risk"]) {
+      const read = event();
+      delete (read.event as unknown as Record<string, unknown>)[key];
+      const { fingerly, consumes } = api({ get: () => Response.json(read) });
+      await expect(fingerly.events.verify(id)).rejects.toMatchObject({
+        status: 200,
+        code: "invalid_response",
+      });
+      expect(consumes()).toBe(0);
+    }
   });
 
   it("raises other read and consume failures", async () => {

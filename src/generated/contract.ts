@@ -52,7 +52,7 @@ export interface paths {
         };
         /**
          * List events
-         * @description Identification events from the secret key's own organization and environment, newest first, in a window of at most 30 days that starts at most 30 days ago. There is no total count: a page with fewer rows than `page_size` is the last.
+         * @description Identification events from the secret key's own organization and environment, newest first, in a window of at most 30 days that starts at most 30 days ago. Each row is the event object `GET /events/{request_id}` answers as `event`. There is no total count: a page with fewer rows than `page_size` is the last.
          */
         get: operations["listEvents"];
         put?: never;
@@ -72,7 +72,7 @@ export interface paths {
         };
         /**
          * Get an event
-         * @description One identification event by its request ID, from the secret key's own organization and environment. Read it on your server to verify what a client reported before you act on it. An event is normally readable within a few seconds of the identification.
+         * @description One identification event by its request ID, from the secret key's own organization and environment. Read it on your server to verify what a client reported before you act on it. `event` is the event object, the same one webhooks and a backend's identify answer carry; `has_document`, `consumed_at` and `document` sit beside it. An event is normally readable within a few seconds of the identification.
          */
         get: operations["getEvent"];
         put?: never;
@@ -154,9 +154,9 @@ export interface paths {
         put?: never;
         /**
          * Identify a visitor
-         * @description Submits the signal report a client SDK collected and answers with the request ID, the visitor ID and its confidence. There is no second call to make.
+         * @description Submits the signal report a client SDK collected and answers with the verdict. There is no second call to make.
          *
-         *     A browser, an app, a proxy and a hosted domain also receive `suspect_score` and `suspect_level`, unless the key withholds them, and never `triggers`. A secret key called directly from a backend receives the score, the level and the `triggers`.
+         *     A browser, an app, a proxy and a hosted domain receive `IdentifyOut`: the request ID, the state, the `visitor` (`id`, `identifiable`, `is_new`, `confidence`) and the `risk` score and level, which is null when the key withholds it. A secret key called directly from a backend receives `IdentifyBackendOut`: the whole `event`, as `GET /events/{request_id}` reads it.
          *
          *     The client SDKs build and send this request. `signals` is produced by them and is not a public contract. Send an `Idempotency-Key` header, and the same value on every retry, so a retried identification is answered and charged once.
          *
@@ -603,7 +603,7 @@ export interface paths {
         get?: never;
         /**
          * Set what a key's public callers are told
-         * @description With `hide_score` true, a browser, an app, a proxy and a hosted domain using this key get no `suspect_score` and no `suspect_level`; both fields are absent from the answer. The event is still scored and stored, and a secret key called directly, the event read, webhooks and the dashboard still see everything. Takes effect on the next request.
+         * @description With `hide_score` true, a browser, an app, a proxy and a hosted domain using this key get `risk: null` in the answer. The event is still scored and stored, and a secret key called directly, the event read, webhooks and the dashboard still see everything. Takes effect on the next request.
          */
         put: operations["setWhatKeyPublicCallersAreTold"];
         post?: never;
@@ -893,7 +893,131 @@ export interface paths {
         trace?: never;
     };
 }
-export type webhooks = Record<string, never>;
+export interface webhooks {
+    "identification.completed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An identification finished
+         * @description Sent for every finished identification. data is the event object, as GET /events/{request_id} answers it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookEventOut"];
+                };
+            };
+            responses: {
+                /** @description Any 2xx status acknowledges the delivery; anything else is retried. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "identification.refused": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An identification was refused
+         * @description Sent when a request was refused before it was identified, at most once a second per key and reason; suppressed counts the refusals folded into this one.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusedOut"];
+                };
+            };
+            responses: {
+                /** @description Any 2xx status acknowledges the delivery; anything else is retried. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "visitor.suspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A visitor scored high
+         * @description Sent when an identification's risk level is high, with the same data as identification.completed. A subscriber to both receives the event twice; subscribe to one.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookEventOut"];
+                };
+            };
+            responses: {
+                /** @description Any 2xx status acknowledges the delivery; anything else is retried. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export interface components {
     schemas: {
         AIAgentOut: {
@@ -1074,95 +1198,30 @@ export interface components {
         AttestationCredentialsOut: {
             credentials: components["schemas"]["AttestationCredentialOut"][];
         };
-        CheckOut: {
+        ClientRisk: {
             /**
-             * @description When result is found: low, medium or high, the strongest among the group's triggers. New values can be added within API v1, so accept values not listed here.
+             * @description low, medium or high, against the project's threshold. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            confidence?: "low" | "medium" | "high";
-            /** @description When result is not_found: some of the group's checks could not run on this event */
-            partial?: boolean;
-            /** @description When result is not_checked: no_history, learning, not_in_report or not_supported. New reasons may be added, so accept values not listed here */
-            reason?: string;
+            level: "low" | "medium" | "high";
             /**
-             * @description found, not_found or not_checked. not_found means checked and not found; it does not mean proven absent. New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
+             * Format: int64
+             * @description The weighted sum of the signals that counted, 0 to 65,535
              */
-            result: "found" | "not_found" | "not_checked";
+            score: number;
         };
-        ChecksOut: {
-            /** @description Active call */
-            active_call?: components["schemas"]["CheckOut"] | null;
-            /** @description Android emulator */
-            android_emulator?: components["schemas"]["CheckOut"] | null;
-            /** @description Attestation failed */
-            attestation_failed?: components["schemas"]["CheckOut"] | null;
-            /** @description Attestation missing */
-            attestation_missing?: components["schemas"]["CheckOut"] | null;
-            /** @description Bootloader unlocked */
-            bootloader_unlocked?: components["schemas"]["CheckOut"] | null;
-            /** @description Bot */
-            bot?: components["schemas"]["CheckOut"] | null;
-            /** @description Browser tampering */
-            browser_tampering?: components["schemas"]["CheckOut"] | null;
-            /** @description Cloned app */
-            cloned_app?: components["schemas"]["CheckOut"] | null;
-            /** @description Custom root CA */
-            custom_root_ca?: components["schemas"]["CheckOut"] | null;
-            /** @description Datacenter proxy */
-            datacenter_proxy?: components["schemas"]["CheckOut"] | null;
-            /** @description Developer tools */
-            developer_tools?: components["schemas"]["CheckOut"] | null;
-            /** @description Device farm */
-            device_farm?: components["schemas"]["CheckOut"] | null;
-            /** @description Device inconsistent */
-            device_inconsistent?: components["schemas"]["CheckOut"] | null;
-            /** @description In-app web view */
-            embedded_web_view?: components["schemas"]["CheckOut"] | null;
-            /** @description Fingerprint suppressed */
-            fingerprint_suppressed?: components["schemas"]["CheckOut"] | null;
-            /** @description Frida detected */
-            frida_detected?: components["schemas"]["CheckOut"] | null;
-            /** @description High activity */
-            high_activity?: components["schemas"]["CheckOut"] | null;
-            /** @description Identity obfuscated */
-            identity_obfuscated?: components["schemas"]["CheckOut"] | null;
-            /** @description Incognito mode */
-            incognito_mode?: components["schemas"]["CheckOut"] | null;
-            /** @description iOS simulator */
-            ios_simulator?: components["schemas"]["CheckOut"] | null;
-            /** @description IP blocklist */
-            ip_blocklist?: components["schemas"]["CheckOut"] | null;
-            /** @description IP reputation */
-            ip_reputation?: components["schemas"]["CheckOut"] | null;
-            /** @description Jailbroken device */
-            jailbroken_device?: components["schemas"]["CheckOut"] | null;
-            /** @description Location spoofing */
-            location_spoofing?: components["schemas"]["CheckOut"] | null;
-            /** @description MITM attack */
-            mitm_attack?: components["schemas"]["CheckOut"] | null;
-            /** @description Network anomaly */
-            network_anomaly?: components["schemas"]["CheckOut"] | null;
-            /** @description Privacy settings */
-            privacy_settings?: components["schemas"]["CheckOut"] | null;
-            /** @description Private profile */
-            private_profile?: components["schemas"]["CheckOut"] | null;
-            /** @description Remote control */
-            remote_control?: components["schemas"]["CheckOut"] | null;
-            /** @description Report incomplete */
-            report_incomplete?: components["schemas"]["CheckOut"] | null;
-            /** @description Residential proxy */
-            residential_proxy?: components["schemas"]["CheckOut"] | null;
-            /** @description Rooted device */
-            rooted_device?: components["schemas"]["CheckOut"] | null;
-            /** @description Secondary user profile */
-            secondary_user_profile?: components["schemas"]["CheckOut"] | null;
-            /** @description Tor exit node */
-            tor?: components["schemas"]["CheckOut"] | null;
-            /** @description Virtual machine */
-            virtual_machine?: components["schemas"]["CheckOut"] | null;
-            /** @description VPN */
-            vpn?: components["schemas"]["CheckOut"] | null;
+        ClientVisitor: {
+            /**
+             * Format: int64
+             * @description How sure the identification is, 0 to 100; 0 when identifiable is false
+             */
+            confidence: number;
+            /** @description Who this visitor is, stable across their visits. Null when identifiable is false */
+            id: string | null;
+            /** @description False when the report carried too little to identify anyone */
+            identifiable: boolean;
+            /** @description Whether this is the first time this visitor has been seen */
+            is_new: boolean;
         };
         CreatedWebhookOut: {
             endpoint: components["schemas"]["WebhookEndpointOut"];
@@ -1196,102 +1255,327 @@ export interface components {
             error: components["schemas"]["ErrorBody"];
             request_id?: string;
         };
-        EventRowOut: {
-            /** @description What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Tor Browser, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here */
-            agent?: string;
-            /** @description The browser's major version */
-            agent_version?: string;
-            /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed */
-            ai?: components["schemas"]["AIAgentOut"] | null;
+        EventAI: {
+            /** @description True when the agent named itself */
+            declared: boolean;
             /**
-             * @description New values can be added within API v1, so accept values not listed here.
+             * @description The agent's fixed identifier, such as chatgpt-agent: the value to compare. Null when declared is false. New values can be added within API v1, so accept values not listed here.
+             * @enum {string|null}
+             */
+            id: "gptbot" | "oai-searchbot" | "chatgpt-user" | "chatgpt-agent" | "claude-agent" | "claude-user" | "claude-searchbot" | "claudebot" | "claude-web" | "anthropic-ai" | "google-agent" | "google-notebooklm" | "gemini-deep-research" | "google-cloudvertexbot" | "perplexity-user" | "perplexitybot" | "meta-externalfetcher" | "meta-externalagent" | "meta-webindexer" | "amzn-user" | "amzn-searchbot" | "amazonbot" | "mistralai-user" | "duckassistbot" | "bytespider" | "ccbot" | "youbot" | "diffbot" | "cohere-ai" | "timpibot" | "omgili" | "imagesiftbot" | "ai2bot" | "browserbase" | "anchor-browser" | null;
+            /** @description The agent's name as its operator writes it. Display text: compare id instead */
+            name: string;
+            /**
+             * @description The fixed identifier of the company behind the agent, such as openai. Null when declared is false. New values can be added within API v1, so accept values not listed here.
+             * @enum {string|null}
+             */
+            provider: "openai" | "anthropic" | "google" | "perplexity" | "meta" | "amazon" | "mistral-ai" | "duckduckgo" | "bytedance" | "common-crawl" | "you-com" | "diffbot" | "cohere" | "timpi" | "webz-io" | "imagesift" | "allen-institute-for-ai" | "browserbase" | "anchor-browser" | null;
+            /** @description The company's name as it writes it. Display text: compare provider instead */
+            provider_name: string;
+            /**
+             * @description What the operator says the traffic is for: training, search, user_fetch or agent. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            anonymity_network?: "tor" | "relay" | "vpn" | "proxy" | "hosting";
-            asn?: string;
-            asn_name?: string;
-            /** @description One entry per group that applies on the platform: found, not_found or not_checked. Absent on an event that was not scored or was stored before checks existed */
-            checks?: components["schemas"]["ChecksOut"] | null;
-            country_code?: string;
-            country_name?: string;
+            purpose: "training" | "search" | "user_fetch" | "agent";
             /**
-             * @description New values can be added within API v1, so accept values not listed here.
+             * @description Where the agent runs: provider_cloud, hosted_browser or user_device. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            device_kind?: "desktop" | "mobile" | "tablet" | "server";
+            runtime: "provider_cloud" | "hosted_browser" | "user_device";
+            /** @description How the agent's claimed identity was checked, and what that found */
+            verification: components["schemas"]["EventAIVerification"];
+        };
+        EventAIVerification: {
             /**
-             * @description New values can be added within API v1, so accept values not listed here.
+             * @description Which check confirmed the claim: signature, ip_list, reverse_dns, or none. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            environment: "production" | "staging" | "development";
-            has_document: boolean;
-            /** @description The network the request came from: an IPv4 /24 or an IPv6 /40, such as 203.0.113.0/24 */
-            ip_network?: string;
-            occurred_at: string;
-            origin?: string;
+            method: "signature" | "ip_list" | "reverse_dns" | "none";
             /**
-             * @description The operating system, without a release. New values can be added within API v1, so accept values not listed here.
+             * @description pass, fail or not_attempted. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            os?: "Android" | "ChromeOS" | "iOS" | "Linux" | "macOS" | "Windows";
+            result: "pass" | "fail" | "not_attempted";
+        };
+        EventASN: {
+            /** @description The network's name. Null when unknown */
+            name: string | null;
             /**
-             * @description New values can be added within API v1, so accept values not listed here.
+             * Format: int64
+             * @description The AS number, such as 3320
+             */
+            number: number;
+        };
+        EventDevice: {
+            /** @description The browser or app that sent the report. Null when unknown */
+            agent: components["schemas"]["EventDeviceAgent"] | null;
+            /**
+             * @description desktop, mobile, tablet or server. Null when unknown. New values can be added within API v1, so accept values not listed here.
+             * @enum {string|null}
+             */
+            kind: "desktop" | "mobile" | "tablet" | "server" | null;
+            /**
+             * @description The operating system, without a release. Null when unknown. New values can be added within API v1, so accept values not listed here.
+             * @enum {string|null}
+             */
+            os: "Android" | "ChromeOS" | "iOS" | "Linux" | "macOS" | "Windows" | null;
+            /**
+             * @description What the report was scored as: web, android or ios. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
             platform: "web" | "android" | "ios";
-            /** @description The project the event belongs to */
-            project_id?: string;
-            /** @description Why enrichment did not happen, on an unavailable event */
-            reason?: string;
-            request_id: string;
-            /** @description The SDK that sent the report: web, ios, android, or a bridge such as react-native-ios or flutter-android */
-            sdk_platform: string;
-            sdk_version: string;
+        };
+        EventDeviceAgent: {
+            /** @description The browser or app by name, such as Chrome or iOS App. Accept values not listed in the documentation */
+            name: string;
+            /** @description The browser's major version. Null on an app */
+            version: string | null;
+        };
+        EventFiredSignal: {
             /**
-             * @description New values can be added within API v1, so accept values not listed here.
+             * @description How sure the signal is: low, medium or high. Null when it carries none. New values can be added within API v1, so accept values not listed here.
+             * @enum {string|null}
+             */
+            confidence: "low" | "medium" | "high" | null;
+            /**
+             * @description The signal, such as vpn_public. New values can be added within API v1, so accept values not listed here.
+             * @enum {string}
+             */
+            signal: "incognito" | "private_recurrence" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "instrumentation" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall";
+            /**
+             * Format: int64
+             * @description What this signal added to the score, as weighted when the event was scored
+             */
+            weight: number;
+        };
+        EventListOut: {
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            rows: components["schemas"]["EventObject"][];
+        };
+        EventLocation: {
+            /** @description ISO 3166 two letter country code */
+            country_code: string;
+            /** @description The country's English name */
+            country_name: string;
+        };
+        EventNetwork: {
+            /**
+             * @description The kind of anonymizing network the address belongs to: tor, relay, vpn, proxy or hosting, or none for an ordinary one. Null when the address could not be classified. New values can be added within API v1, so accept values not listed here.
+             * @enum {string|null}
+             */
+            anonymity: "tor" | "relay" | "vpn" | "proxy" | "hosting" | "none" | null;
+            /** @description The autonomous system announcing the address. Null when unknown */
+            asn: components["schemas"]["EventASN"] | null;
+            /** @description The network the request came from: an IPv4 /24 or an IPv6 /40, never the address */
+            ip_network: string;
+            /** @description The country the address is in. Null when unknown */
+            location: components["schemas"]["EventLocation"] | null;
+        };
+        EventObject: {
+            /** @description What the report came from */
+            device: components["schemas"]["EventDevice"];
+            /**
+             * @description The environment of the key that sent the report. New values can be added within API v1, so accept values not listed here.
+             * @enum {string}
+             */
+            environment: "production" | "staging" | "development";
+            /** @description What is known about the address. Null when the address was unusable */
+            network: components["schemas"]["EventNetwork"] | null;
+            /** @description When the identification happened, RFC 3339 in UTC with milliseconds */
+            occurred_at: string;
+            /** @description The page origin a browser sent, such as https://shop.example.com. Null when there was none, as from an app */
+            origin: string | null;
+            /** @description The page the report came from. Null when the report named none */
+            page: components["schemas"]["EventPage"] | null;
+            /** @description The project of the key that sent the report */
+            project_id: string;
+            /** @description Identifies this identification; what GET /events/{request_id} reads */
+            request_id: string;
+            /** @description The score and its level. Null when the event was not scored */
+            risk: components["schemas"]["EventRisk"] | null;
+            /** @description The SDK that sent the report and the key it used */
+            sdk: components["schemas"]["EventSDK"];
+            /** @description Every signal group and what it found. Null when the event was not scored */
+            signals: components["schemas"]["EventSignals"] | null;
+            /**
+             * @description enriched, or unavailable when the address could not be looked up. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
             state: "enriched" | "unavailable";
             /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
+             * @description Why the event is unavailable, as a short stable token. Null when state is enriched. New values can be added within API v1, so accept values not listed here.
+             * @enum {string|null}
              */
-            suspect_level?: "low" | "medium" | "high";
-            /** Format: int32 */
-            suspect_score?: number | null;
-            tag?: string;
-            triggers: components["schemas"]["EventTriggerOut"][];
-            url_host?: string;
-            url_path?: string;
-            /** @description How often this visitor and this address were identified in the 5 minutes, hour and day before and including this event */
-            velocity?: components["schemas"]["VelocityOut"] | null;
-            /** @description When this visitor was first and last seen, as of this event */
-            visitor?: components["schemas"]["VisitorTimesOut"] | null;
-            visitor_id: string;
-            /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            visitor_kind?: "human" | "ai_bot" | "automation" | "search_crawler";
+            state_reason: "no-ip-database" | "client-address-unusable" | "ip-database-not-loaded" | "ip-database-record-unreadable" | "no-enricher-configured" | "unknown" | null;
+            /** @description The tag the SDK was given, echoed back. Null when none was set */
+            tag: string | null;
+            /** @description How often this visitor and this address were identified, over three windows. Null when nothing was counted */
+            velocity: components["schemas"]["EventVelocity"] | null;
+            /** @description Who the visitor is */
+            visitor: components["schemas"]["EventVisitor"];
         };
-        EventTriggerOut: {
+        EventPage: {
+            /** @description The page's host */
+            host: string;
+            /** @description The page's path; / when the report named only a host */
+            path: string;
+        };
+        EventReadOut: {
+            /** @description When the event was first consumed with POST /events/{request_id}/consume, RFC 3339 in UTC. Null while it has not been */
+            consumed_at: string | null;
+            /** @description What Fingerly keeps of the submission, present when has_document is true: the schema, request id, time, SDK, IP network, the city-level IP answer, the risk score and triggers, attestation and the velocity decisions. Never the raw signals, the user agent or the address. Its contents are not a public contract. */
+            document: Record<string, never> | null;
+            /** @description The identification */
+            event: components["schemas"]["EventObject"];
+            /** @description Whether the archived submission can be read now: false until it has been archived */
+            has_document: boolean;
+        };
+        EventRisk: {
             /**
-             * @description New values can be added within API v1, so accept values not listed here.
+             * @description low, medium or high, against the project's threshold. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            confidence?: "low" | "medium" | "high";
+            level: "low" | "medium" | "high";
             /**
-             * @description New values can be added within API v1, so accept values not listed here.
+             * Format: int64
+             * @description The weighted sum of the signals that counted, 0 to 65,535
+             */
+            score: number;
+            /**
+             * Format: int64
+             * @description The project's threshold the level was set against. Null on an event recorded before it was kept
+             */
+            threshold: number | null;
+        };
+        EventSDK: {
+            /** @description The SDK key the report was sent with */
+            key_id: string;
+            /**
+             * @description The SDK that sent the report: web, ios, android, or a bridge such as react-native-ios. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            group?: "tor" | "ios_simulator" | "mitm_attack" | "frida_detected" | "virtual_machine" | "remote_control" | "datacenter_proxy" | "ip_blocklist" | "rooted_device" | "bootloader_unlocked" | "jailbroken_device" | "android_emulator" | "cloned_app" | "browser_tampering" | "fingerprint_suppressed" | "identity_obfuscated" | "developer_tools" | "device_farm" | "bot" | "ip_reputation" | "residential_proxy" | "privacy_settings" | "embedded_web_view" | "high_activity" | "location_spoofing" | "vpn" | "incognito_mode" | "active_call" | "attestation_missing" | "attestation_failed" | "device_inconsistent" | "report_incomplete" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "network_anomaly";
+            platform: "web" | "ios" | "android" | "react-native-ios" | "react-native-android" | "flutter-ios" | "flutter-android" | "lynx-ios" | "lynx-android";
+            /** @description The SDK's version */
+            version: string;
+        };
+        EventSignalGroup: {
             /**
-             * @description New values can be added within API v1, so accept values not listed here.
+             * @description How sure the group's strongest signal is: low, medium or high. Null unless result is found. New values can be added within API v1, so accept values not listed here.
+             * @enum {string|null}
+             */
+            confidence: "low" | "medium" | "high" | null;
+            /** @description The signals that counted in this group, each with its weight. Empty unless result is found */
+            fired: components["schemas"]["EventFiredSignal"][];
+            /** @description True when the group was answered with part of what it reads */
+            partial: boolean;
+            /**
+             * @description Why the group was not checked. Null unless result is not_checked. New values can be added within API v1, so accept values not listed here.
+             * @enum {string|null}
+             */
+            reason: "no_history" | "learning" | "not_in_report" | "not_supported" | null;
+            /**
+             * @description found, not_found or not_checked. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            signal: "incognito" | "private_recurrence" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "frida" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall";
-            /** Format: int32 */
-            weight: number;
+            result: "found" | "not_found" | "not_checked";
+        };
+        /** @description One entry per signal group, every group on every event. A group added later appears as one more key with the same shape. */
+        EventSignals: {
+            active_call: components["schemas"]["EventSignalGroup"];
+            android_emulator: components["schemas"]["EventSignalGroup"];
+            attestation_failed: components["schemas"]["EventSignalGroup"];
+            attestation_missing: components["schemas"]["EventSignalGroup"];
+            bootloader_unlocked: components["schemas"]["EventSignalGroup"];
+            bot: components["schemas"]["EventSignalGroup"];
+            browser_tampering: components["schemas"]["EventSignalGroup"];
+            cloned_app: components["schemas"]["EventSignalGroup"];
+            custom_root_ca: components["schemas"]["EventSignalGroup"];
+            datacenter_proxy: components["schemas"]["EventSignalGroup"];
+            developer_tools: components["schemas"]["EventSignalGroup"];
+            device_farm: components["schemas"]["EventSignalGroup"];
+            device_inconsistent: components["schemas"]["EventSignalGroup"];
+            embedded_web_view: components["schemas"]["EventSignalGroup"];
+            fingerprint_suppressed: components["schemas"]["EventSignalGroup"];
+            high_activity: components["schemas"]["EventSignalGroup"];
+            identity_obfuscated: components["schemas"]["EventSignalGroup"];
+            incognito_mode: components["schemas"]["EventSignalGroup"];
+            instrumentation_detected: components["schemas"]["EventSignalGroup"];
+            ios_simulator: components["schemas"]["EventSignalGroup"];
+            ip_blocklist: components["schemas"]["EventSignalGroup"];
+            ip_reputation: components["schemas"]["EventSignalGroup"];
+            jailbroken_device: components["schemas"]["EventSignalGroup"];
+            location_spoofing: components["schemas"]["EventSignalGroup"];
+            mitm_attack: components["schemas"]["EventSignalGroup"];
+            network_anomaly: components["schemas"]["EventSignalGroup"];
+            privacy_settings: components["schemas"]["EventSignalGroup"];
+            private_profile: components["schemas"]["EventSignalGroup"];
+            remote_control: components["schemas"]["EventSignalGroup"];
+            report_incomplete: components["schemas"]["EventSignalGroup"];
+            residential_proxy: components["schemas"]["EventSignalGroup"];
+            rooted_device: components["schemas"]["EventSignalGroup"];
+            secondary_user_profile: components["schemas"]["EventSignalGroup"];
+            tor: components["schemas"]["EventSignalGroup"];
+            virtual_machine: components["schemas"]["EventSignalGroup"];
+            vpn: components["schemas"]["EventSignalGroup"];
+        } & {
+            [key: string]: components["schemas"]["EventSignalGroup"];
+        };
+        EventVelocity: {
+            /** @description The hour up to and including this event */
+            hours_1: components["schemas"]["EventVelocityWindow"];
+            /** @description The 24 hours up to and including this event */
+            hours_24: components["schemas"]["EventVelocityWindow"];
+            /** @description The 5 minutes up to and including this event */
+            minutes_5: components["schemas"]["EventVelocityWindow"];
+        };
+        EventVelocityWindow: {
+            /**
+             * Format: int64
+             * @description Countries this visitor was seen from. Null when not counted
+             */
+            distinct_countries: number | null;
+            /**
+             * Format: int64
+             * @description Networks this visitor was seen from. Null when not counted
+             */
+            distinct_networks: number | null;
+            /**
+             * Format: int64
+             * @description Identifications of this visitor. Null when not counted
+             */
+            events: number | null;
+            /**
+             * Format: int64
+             * @description Identifications from this address, by anyone. Null when not counted
+             */
+            ip_events: number | null;
+        };
+        EventVisitor: {
+            /** @description The AI agent, when kind is ai_bot. Null otherwise */
+            ai: components["schemas"]["EventAI"] | null;
+            /**
+             * Format: int64
+             * @description How sure the identification is, 0 to 100; 0 when identifiable is false
+             */
+            confidence: number;
+            /** @description When this visitor was first seen, RFC 3339 in UTC. Null when identifiable is false or the time was not recorded */
+            first_seen_at: string | null;
+            /** @description Who this visitor is, stable across their visits. Null when identifiable is false */
+            id: string | null;
+            /** @description False when the report carried too little to identify anyone */
+            identifiable: boolean;
+            /** @description Whether this is the first time this visitor has been seen; false when identifiable is false */
+            is_new: boolean;
+            /**
+             * @description human, ai_bot, automation or search_crawler. New values can be added within API v1, so accept values not listed here.
+             * @enum {string}
+             */
+            kind: "human" | "ai_bot" | "automation" | "search_crawler";
+            /** @description When this visitor was seen before this event, RFC 3339 in UTC. Null on a first visit */
+            last_seen_at: string | null;
         };
         HostedDomainOut: {
             /** Format: date-time */
@@ -1314,6 +1598,29 @@ export interface components {
             domains: components["schemas"]["HostedDomainOut"][];
             /** @description What each hosted domain's CNAME points at */
             target?: string;
+        };
+        IdentifyBackendOut: {
+            /** @description As on the client contract */
+            attest_key_id: string | null;
+            /**
+             * @description As on the client contract. New values can be added within API v1, so accept values not listed here.
+             * @enum {string|null}
+             */
+            attest_key_status: "registered" | "valid" | "rekey_required" | "rejected" | null;
+            /** @description True when this submission was answered before and this is the first answer again */
+            duplicate: boolean;
+            /** @description The identification. Null on a replay of a submission whose first answer was not kept as an event */
+            event: components["schemas"]["EventObject"] | null;
+            /** @description As on the client contract */
+            next_attestation: components["schemas"]["AttestationChallengeOut"] | null;
+            /** @description As on the client contract */
+            next_mark: string | null;
+            /** @description As on the client contract */
+            next_seal: components["schemas"]["WebSealOut"] | null;
+            /** @description As on the client contract */
+            next_ticket: components["schemas"]["WebTicketOut"] | null;
+            /** @description Identifies this submission */
+            request_id: string;
         };
         IdentifyIn: {
             /** @description Hardware attestation envelope bound to raw signals bytes (v3 native SDKs) */
@@ -1364,110 +1671,34 @@ export interface components {
             v?: number;
         };
         IdentifyOut: {
-            /** @description What sent the report, by name, as on the event read. Only answered to a secret key called directly */
-            agent?: string;
-            /** @description The browser's major version. Only answered to a secret key called directly */
-            agent_version?: string;
-            /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed. Only answered to a secret key called directly */
-            ai?: components["schemas"]["AIAgentOut"] | null;
-            /** @description Only answered to a secret key called directly */
-            anonymity_network?: string;
-            /** @description Only answered to a secret key called directly */
-            asn?: string;
-            /** @description Only answered to a secret key called directly */
-            asn_name?: string;
-            /** @description Native only, present whenever attest was sent: the key_id the server evaluated, copied from attest.key_id */
-            attest_key_id?: string;
+            /** @description Native only, set whenever attest was sent: the key_id the server evaluated, copied from attest.key_id */
+            attest_key_id: string | null;
             /**
-             * @description Native only, present when attest was sent and the key could be checked: registered (the key was verified, stored and owns the install), valid (an assertion verified against a stored key), rekey_required (the key is unknown or expired), rejected (attestation failed). Absent when it could not be checked: keep the key as it is. New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
+             * @description Native only, set when attest was sent and the key could be checked: registered (the key was verified, stored and owns the install), valid (an assertion verified against a stored key), rekey_required (the key is unknown or expired), rejected (attestation failed). Null when it could not be checked: keep the key as it is. New values can be added within API v1, so accept values not listed here.
+             * @enum {string|null}
              */
-            attest_key_status?: "registered" | "valid" | "rekey_required" | "rejected";
-            /** @description One entry per group that applies on the platform: found, not_found or not_checked. Only answered to a secret key called directly */
-            checks?: components["schemas"]["ChecksOut"] | null;
-            /** @description Only answered to a secret key called directly */
-            country_code?: string;
-            /** @description Only answered to a secret key called directly */
-            country_name?: string;
-            /** @description Only answered to a secret key called directly */
-            device_kind?: string;
-            /** @description This submission was answered before; the verdict replays the first one */
-            duplicate?: boolean;
-            /** @description False when the report carried too little to identify anyone */
-            identifiable: boolean;
-            /** @description The network the request came from: an IPv4 /24 or an IPv6 /40, such as 203.0.113.0/24. Only answered to a secret key called directly */
-            ip_network?: string;
-            /** @description Fresh attestation challenge ticket and dynamic offer flags for the next native submission */
-            next_attestation?: components["schemas"]["AttestationChallengeOut"] | null;
-            /** @description Web only, when the report asked for continuity device: the device mark to keep and send as mark from now on. Absent when the mark the report carried stays valid */
-            next_mark?: string;
-            /** @description Web only, when the report asked for continuity session and a private window was identified: the session seal to send as seal on the next report from this tab */
-            next_seal?: components["schemas"]["WebSealOut"] | null;
-            /** @description Web only: a fresh freshness ticket for the next report from this page, so it needs no ticket request */
-            next_ticket?: components["schemas"]["WebTicketOut"] | null;
-            /** @description The operating system, without a release. Only answered to a secret key called directly */
-            os?: string;
-            /** @description Why enrichment did not happen. Only answered to a secret key; a browser or app reads it on the server-side event read */
-            reason?: string;
+            attest_key_status: "registered" | "valid" | "rekey_required" | "rejected" | null;
+            /** @description True when this submission was answered before and this is the first answer again */
+            duplicate: boolean;
+            /** @description Native only: a fresh attestation challenge ticket and offer flags for the next submission. Null when none is issued */
+            next_attestation: components["schemas"]["AttestationChallengeOut"] | null;
+            /** @description Web only, when the report asked for continuity device: the device mark to keep and send as mark from now on. Null when the mark the report carried stays valid */
+            next_mark: string | null;
+            /** @description Web only, when the report asked for continuity session and a private window was identified: the session seal to send as seal on the next report from this tab. Null otherwise */
+            next_seal: components["schemas"]["WebSealOut"] | null;
+            /** @description Web only: a fresh freshness ticket for the next report from this page, so it needs no ticket request. Null when none is issued */
+            next_ticket: components["schemas"]["WebTicketOut"] | null;
             /** @description Identifies this submission */
             request_id: string;
+            /** @description The score and its level. Null when the event was not scored, or when the key withholds the score from browsers and apps */
+            risk: components["schemas"]["ClientRisk"] | null;
             /**
-             * @description Whether the address could be enriched. New values can be added within API v1, so accept values not listed here.
+             * @description enriched, or unavailable when the address could not be looked up. New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
             state: "enriched" | "unavailable";
-            /**
-             * @description low, medium or high. Absent whenever suspect_score is. New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            suspect_level?: "low" | "medium" | "high";
-            /**
-             * Format: int32
-             * @description The weighted sum of the signals that fired. Absent when the event was not scored, or from a browser, an app, a proxy or a hosted domain when the key withholds it
-             */
-            suspect_score?: number | null;
-            /** @description What fired, and what each was worth. Only answered to a secret key called directly; everyone else reads them on the server-side event read, webhooks and the dashboard */
-            triggers?: components["schemas"]["IdentifyTriggerOut"][];
-            /** @description How often this visitor and this address were identified in the last 5 minutes, hour and day. Only answered to a secret key called directly */
-            velocity?: components["schemas"]["VelocityOut"] | null;
-            /** @description When this visitor was first and last seen. Only answered to a secret key called directly */
-            visitor?: components["schemas"]["VisitorTimesOut"] | null;
-            /**
-             * Format: int32
-             * @description How sure we are about visitor_id, 0 to 100
-             */
-            visitor_confidence: number;
-            /** @description Who this visitor is, stable across their visits; empty when unidentifiable */
-            visitor_id: string;
-            /** @description Whether this is the first time this visitor has been seen */
-            visitor_is_new: boolean;
-            /**
-             * @description human, ai_bot, automation or search_crawler. Only answered to a secret key called directly; everyone else reads it on the server-side event read, webhooks and the dashboard. New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            visitor_kind?: "human" | "ai_bot" | "automation" | "search_crawler";
-        };
-        IdentifyTriggerOut: {
-            /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            confidence?: "low" | "medium" | "high";
-            /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            group?: "tor" | "ios_simulator" | "mitm_attack" | "frida_detected" | "virtual_machine" | "remote_control" | "datacenter_proxy" | "ip_blocklist" | "rooted_device" | "bootloader_unlocked" | "jailbroken_device" | "android_emulator" | "cloned_app" | "browser_tampering" | "fingerprint_suppressed" | "identity_obfuscated" | "developer_tools" | "device_farm" | "bot" | "ip_reputation" | "residential_proxy" | "privacy_settings" | "embedded_web_view" | "high_activity" | "location_spoofing" | "vpn" | "incognito_mode" | "active_call" | "attestation_missing" | "attestation_failed" | "device_inconsistent" | "report_incomplete" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "network_anomaly";
-            /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            signal: "incognito" | "private_recurrence" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "frida" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall";
-            /**
-             * Format: int64
-             * @description What this signal added to the score
-             */
-            weight?: number | null;
+            /** @description Who the visitor is */
+            visitor: components["schemas"]["ClientVisitor"];
         };
         IngestIn: {
             /** @description Hardware attestation envelope bound to raw signals bytes (v3 native SDKs) */
@@ -1622,6 +1853,36 @@ export interface components {
         ProxyCredentialsOut: {
             credentials: components["schemas"]["ProxyCredentialOut"][];
         };
+        Refusal: {
+            /** @description The key's project. Null when the request named no key that exists */
+            project_id: string | null;
+            /**
+             * @description Why the request was refused. New values can be added within API v1, so accept values not listed here.
+             * @enum {string}
+             */
+            reason: "rate_limited" | "no_credit" | "app_not_allowed" | "secret_key_in_app" | "origin_not_allowed" | "app_not_configured" | "organization_suspended" | "billing_blocked";
+            /** @description Identifies the refused request */
+            request_id: string;
+            /**
+             * Format: int64
+             * @description When a rate refusal can be retried. Null for any other reason
+             */
+            retry_after_seconds: number | null;
+            /** @description Which limit refused the request. Null when none applies */
+            scope: string | null;
+            /** @description The SDK key the request was sent with */
+            sdk_key_id: string;
+            /**
+             * Format: int64
+             * @description The HTTP status the request was answered with
+             */
+            status: number;
+            /**
+             * Format: int64
+             * @description How many refusals of the same reason were folded into this one since the last one sent
+             */
+            suppressed: number;
+        };
         RiskWeightsOut: {
             /** Format: int64 */
             max_weight: number;
@@ -1647,7 +1908,7 @@ export interface components {
             /** @description key, organization or default */
             scope: string;
             /** @description New values can be added within API v1, so accept values not listed here. */
-            signals: ("incognito" | "private_recurrence" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "frida" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall")[];
+            signals: ("incognito" | "private_recurrence" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "instrumentation" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall")[];
             /** @description Whether this scope has its own saved configuration */
             stored: boolean;
             /** Format: int64 */
@@ -1671,98 +1932,6 @@ export interface components {
             first: boolean;
             /** @description The event consumed */
             request_id: string;
-        };
-        SDKEventOut: {
-            /** @description What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Tor Browser, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here */
-            agent?: string;
-            /** @description The browser's major version */
-            agent_version?: string;
-            /** @description Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed */
-            ai?: components["schemas"]["AIAgentOut"] | null;
-            /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            anonymity_network?: "tor" | "relay" | "vpn" | "proxy" | "hosting";
-            asn?: string;
-            asn_name?: string;
-            /** @description One entry per group that applies on the platform: found, not_found or not_checked. Absent on an event that was not scored or was stored before checks existed */
-            checks?: components["schemas"]["ChecksOut"] | null;
-            /**
-             * Format: date-time
-             * @description When the event was first consumed with POST /events/{request_id}/consume. Absent while it has not been
-             */
-            consumed_at?: string | null;
-            country_code?: string;
-            country_name?: string;
-            /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            device_kind?: "desktop" | "mobile" | "tablet" | "server";
-            /** @description What Fingerly keeps of the submission, present when has_document is true: the schema, request id, time, SDK, IP network, the city-level IP answer, the risk score and triggers, attestation and the velocity decisions. Never the raw signals, the user agent or the address. Its contents are not a public contract. */
-            document?: Record<string, never> | null;
-            /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            environment: "production" | "staging" | "development";
-            has_document: boolean;
-            /** @description The network the request came from: an IPv4 /24 or an IPv6 /40, such as 203.0.113.0/24 */
-            ip_network?: string;
-            occurred_at: string;
-            origin?: string;
-            /**
-             * @description The operating system, without a release. New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            os?: "Android" | "ChromeOS" | "iOS" | "Linux" | "macOS" | "Windows";
-            /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            platform: "web" | "android" | "ios";
-            /** @description The project the event belongs to */
-            project_id?: string;
-            /** @description Why enrichment did not happen, on an unavailable event */
-            reason?: string;
-            request_id: string;
-            /** @description The SDK that sent the report: web, ios, android, or a bridge such as react-native-ios or flutter-android */
-            sdk_platform: string;
-            sdk_version: string;
-            /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            state: "enriched" | "unavailable";
-            /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            suspect_level?: "low" | "medium" | "high";
-            /** Format: int32 */
-            suspect_score?: number | null;
-            tag?: string;
-            triggers: components["schemas"]["EventTriggerOut"][];
-            url_host?: string;
-            url_path?: string;
-            /** @description How often this visitor and this address were identified in the 5 minutes, hour and day before and including this event */
-            velocity?: components["schemas"]["VelocityOut"] | null;
-            /** @description When this visitor was first and last seen, as of this event */
-            visitor?: components["schemas"]["VisitorTimesOut"] | null;
-            visitor_id: string;
-            /**
-             * @description New values can be added within API v1, so accept values not listed here.
-             * @enum {string}
-             */
-            visitor_kind?: "human" | "ai_bot" | "automation" | "search_crawler";
-        };
-        SDKEventsOut: {
-            /** Format: int64 */
-            page: number;
-            /** Format: int64 */
-            page_size: number;
-            rows: components["schemas"]["EventRowOut"][];
         };
         SDKInfo: {
             /** @description The SDK that collected these signals. Bound to how the request authenticated; a contradiction is normalised, not trusted */
@@ -1833,6 +2002,7 @@ export interface components {
             platforms: ("web" | "android" | "ios")[];
         };
         SignalGroupOut: {
+            category: string;
             description: string;
             /** @description New values can be added within API v1, so accept values not listed here. */
             inactive_on?: ("web" | "android" | "ios")[];
@@ -1840,7 +2010,7 @@ export interface components {
              * @description New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            key: "tor" | "ios_simulator" | "mitm_attack" | "frida_detected" | "virtual_machine" | "remote_control" | "datacenter_proxy" | "ip_blocklist" | "rooted_device" | "bootloader_unlocked" | "jailbroken_device" | "android_emulator" | "cloned_app" | "browser_tampering" | "fingerprint_suppressed" | "identity_obfuscated" | "developer_tools" | "device_farm" | "bot" | "ip_reputation" | "residential_proxy" | "privacy_settings" | "embedded_web_view" | "high_activity" | "location_spoofing" | "vpn" | "incognito_mode" | "active_call" | "attestation_missing" | "attestation_failed" | "device_inconsistent" | "report_incomplete" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "network_anomaly";
+            key: "tor" | "ios_simulator" | "mitm_attack" | "instrumentation_detected" | "virtual_machine" | "remote_control" | "datacenter_proxy" | "ip_blocklist" | "rooted_device" | "bootloader_unlocked" | "jailbroken_device" | "android_emulator" | "cloned_app" | "browser_tampering" | "fingerprint_suppressed" | "identity_obfuscated" | "developer_tools" | "device_farm" | "bot" | "ip_reputation" | "residential_proxy" | "privacy_settings" | "embedded_web_view" | "high_activity" | "location_spoofing" | "vpn" | "incognito_mode" | "active_call" | "attestation_missing" | "attestation_failed" | "device_inconsistent" | "report_incomplete" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "network_anomaly";
             label: string;
             /** @description New values can be added within API v1, so accept values not listed here. */
             platforms: ("web" | "android" | "ios")[];
@@ -1856,7 +2026,7 @@ export interface components {
              * @description New values can be added within API v1, so accept values not listed here.
              * @enum {string}
              */
-            signal: "incognito" | "private_recurrence" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "frida" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall";
+            signal: "incognito" | "private_recurrence" | "tampering" | "antidetect_browser" | "automation" | "fetch_metadata_missing" | "web_ticket_missing" | "web_ticket_invalid" | "bad_bot" | "ai_spoofed" | "device_farm" | "high_activity" | "virtual_machine" | "fingerprint_suppressed" | "identity_obfuscated" | "embedded_web_view" | "privacy_settings" | "remote_control" | "developer_tools" | "geo_mismatch" | "device_inconsistent" | "report_incomplete" | "vpn_public" | "vpn_os_mismatch" | "vpn_relay" | "vpn_low_confidence" | "vpn_medium_confidence" | "vpn_high_confidence" | "tor" | "proxy" | "residential_proxy" | "residential_proxy_low_confidence" | "residential_proxy_medium_confidence" | "residential_proxy_high_confidence" | "ip_blocklist_email_spam" | "ip_blocklist_attack_source" | "ip_abuser" | "datacenter_ip" | "bogon_ip" | "anycast_ip" | "emulator" | "root_apps" | "bootloader_unlocked" | "app_cloner" | "play_device_integrity_failed" | "play_app_unrecognized" | "device_activity_high" | "device_activity_very_high" | "instrumentation" | "mitm_attack" | "active_call" | "attestation_failed" | "attestation_missing" | "attestation_downgrade" | "probe_errors" | "custom_root_ca" | "secondary_user_profile" | "private_profile" | "vpn_mobile" | "jailbreak" | "simulator" | "repeated_reinstall";
             weights: {
                 [key: string]: number;
             };
@@ -1935,24 +2105,6 @@ export interface components {
             /** Format: date-time */
             to: string;
         };
-        VelocityOut: {
-            /** @description Distinct countries this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 16, meaning 16 or more */
-            distinct_countries?: components["schemas"]["VelocityWindowOut"] | null;
-            /** @description Distinct networks (an IPv4 /24 or an IPv6 /40) this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 48, meaning 48 or more; can rarely be one low */
-            distinct_networks?: components["schemas"]["VelocityWindowOut"] | null;
-            /** @description Identifications of this visitor (an install, in an app) in this project, environment and platform. minutes_5 is the exact last five minutes; hours_1 and hours_24 cover at least their window and at most five minutes or an hour more */
-            events?: components["schemas"]["VelocityWindowOut"] | null;
-            /** @description Identifications from this request's address, by any visitor, in this project, environment and platform. minutes_5 covers the last five to ten minutes; hours_1 and hours_24 cover at least their window and at most five minutes or an hour more */
-            ip_events?: components["schemas"]["VelocityWindowOut"] | null;
-        };
-        VelocityWindowOut: {
-            /** Format: int32 */
-            hours_1: number;
-            /** Format: int32 */
-            hours_24: number;
-            /** Format: int32 */
-            minutes_5: number;
-        };
         VisitorErasureOut: {
             /**
              * Format: date-time
@@ -1971,12 +2123,6 @@ export interface components {
         };
         VisitorErasuresOut: {
             erasures: components["schemas"]["VisitorErasureOut"][];
-        };
-        VisitorTimesOut: {
-            /** @description When this visitor ID was created in this project, RFC 3339 UTC with milliseconds */
-            first_seen_at: string;
-            /** @description The last time this visitor was identified before this request, RFC 3339 UTC with milliseconds. Exact within the last 25 hours, otherwise to within a day. Absent for a new visitor. Visitors are per project, so a visit in another environment counts */
-            last_seen_at?: string;
         };
         WebSealOut: {
             /**
@@ -2055,6 +2201,50 @@ export interface components {
             secret_last4: string;
             status: string;
             url: string;
+        };
+        WebhookEventOut: {
+            /**
+             * Format: date-time
+             * @description When the event happened, RFC 3339 in UTC
+             */
+            created_at: string;
+            /** @description The event object, as the event read answers it */
+            data: components["schemas"]["EventObject"];
+            /** @description live or test */
+            environment: string;
+            /** @description Identifies this webhook event; the same on every retry of it */
+            id: string;
+            /** @description The organization the event belongs to */
+            organization_id: string;
+            /** @description identification.completed or visitor.suspect */
+            type: string;
+            /**
+             * Format: int64
+             * @description The envelope version, 1
+             */
+            version: number;
+        };
+        WebhookRefusedOut: {
+            /**
+             * Format: date-time
+             * @description When the request was refused, RFC 3339 in UTC
+             */
+            created_at: string;
+            /** @description Which request was refused, and why */
+            data: components["schemas"]["Refusal"];
+            /** @description live or test */
+            environment: string;
+            /** @description Identifies this webhook event; the same on every retry of it */
+            id: string;
+            /** @description The organization the event belongs to */
+            organization_id: string;
+            /** @description identification.refused */
+            type: string;
+            /**
+             * Format: int64
+             * @description The envelope version, 1
+             */
+            version: number;
         };
         WebhookTestOut: {
             event_id: string;
@@ -2241,7 +2431,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SDKEventsOut"];
+                    "application/json": components["schemas"]["EventListOut"];
                 };
             };
             /** @description No usable secret SDK key was presented */
@@ -2299,7 +2489,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SDKEventOut"];
+                    "application/json": components["schemas"]["EventReadOut"];
                 };
             };
             /** @description No usable secret SDK key was presented */
@@ -2632,7 +2822,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IdentifyOut"];
+                    "application/json": components["schemas"]["IdentifyOut"] | components["schemas"]["IdentifyBackendOut"];
                 };
             };
             /** @description No usable x-api-key header was presented */

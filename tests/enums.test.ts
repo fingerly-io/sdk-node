@@ -6,7 +6,7 @@ import {
   AIRuntime,
   AIVerificationMethod,
   AIVerificationResult,
-  AnonymityNetwork,
+  Anonymity,
   AttestSkippedReason,
   AttestationState,
   AttestationStatus,
@@ -27,6 +27,7 @@ import {
   RiskSource,
   SdkPlatform,
   Signal,
+  StateReason,
   SuspectLevel,
   VerifyReason,
   VisitorKind,
@@ -34,10 +35,11 @@ import {
   WebhookEventType,
   type AIAgent,
   type Attestation,
-  type Event,
+  type EventAI,
   type EventDocument,
+  type EventFiredSignal,
   type EventListOptions,
-  type EventTrigger,
+  type EventObject,
   type ProxyFailure,
   type SignalName,
   type VerifyResult,
@@ -61,7 +63,7 @@ const SERVER_GROUPS = [
   "device_inconsistent",
   "embedded_web_view",
   "fingerprint_suppressed",
-  "frida_detected",
+  "instrumentation_detected",
   "high_activity",
   "identity_obfuscated",
   "incognito_mode",
@@ -107,7 +109,7 @@ const SERVER_SIGNALS = [
   "emulator",
   "fetch_metadata_missing",
   "fingerprint_suppressed",
-  "frida",
+  "instrumentation",
   "geo_mismatch",
   "high_activity",
   "identity_obfuscated",
@@ -164,7 +166,7 @@ const constants: Record<string, Record<string, string>> = {
   AIRuntime,
   AIVerificationMethod,
   AIVerificationResult,
-  AnonymityNetwork,
+  Anonymity,
   AttestSkippedReason,
   AttestationState,
   AttestationStatus,
@@ -178,6 +180,7 @@ const constants: Record<string, Record<string, string>> = {
   Platform,
   ProxyFailureKind,
   Signal,
+  StateReason,
   SuspectLevel,
   VerifyReason,
   VisitorKind,
@@ -318,12 +321,21 @@ describe("enum constants", () => {
       "past_due",
       "blocked",
     ]);
-    expect(Object.values(AnonymityNetwork)).toEqual([
+    expect(Object.values(Anonymity)).toEqual([
       "tor",
       "relay",
       "vpn",
       "proxy",
       "hosting",
+      "none",
+    ]);
+    expect(Object.values(StateReason)).toEqual([
+      "no-ip-database",
+      "client-address-unusable",
+      "ip-database-not-loaded",
+      "ip-database-record-unreadable",
+      "no-enricher-configured",
+      "unknown",
     ]);
     expect(Object.values(DeviceKind)).toEqual([
       "desktop",
@@ -489,31 +501,48 @@ describe("enum types", () => {
   });
 
   it("types server values open, accepting constants, literals and new values", () => {
-    expectTypeOf<Event["suspect_level"]>().toEqualTypeOf<
-      SuspectLevel | (string & {}) | undefined
+    expectTypeOf<NonNullable<EventObject["risk"]>["level"]>().toEqualTypeOf<
+      SuspectLevel | (string & {})
     >();
-    expectTypeOf<Event["state"]>().toEqualTypeOf<EventState | (string & {})>();
-    expectTypeOf<Event["platform"]>().toEqualTypeOf<Platform | (string & {})>();
-    expectTypeOf<Event["environment"]>().toEqualTypeOf<
+    expectTypeOf<EventObject["state"]>().toEqualTypeOf<
+      EventState | (string & {})
+    >();
+    expectTypeOf<EventObject["state_reason"]>().toEqualTypeOf<
+      StateReason | (string & {}) | null
+    >();
+    expectTypeOf<EventObject["device"]["platform"]>().toEqualTypeOf<
+      Platform | (string & {})
+    >();
+    expectTypeOf<EventObject["environment"]>().toEqualTypeOf<
       Environment | (string & {})
     >();
-    expectTypeOf<Event["anonymity_network"]>().toEqualTypeOf<
-      AnonymityNetwork | (string & {}) | undefined
+    expectTypeOf<
+      NonNullable<EventObject["network"]>["anonymity"]
+    >().toEqualTypeOf<Anonymity | (string & {}) | null>();
+    expectTypeOf<EventObject["device"]["os"]>().toEqualTypeOf<
+      OperatingSystem | (string & {}) | null
     >();
-    expectTypeOf<Event["os"]>().toEqualTypeOf<
-      OperatingSystem | (string & {}) | undefined
-    >();
-    expectTypeOf<Event["sdk_platform"]>().toEqualTypeOf<
+    expectTypeOf<EventObject["sdk"]["platform"]>().toEqualTypeOf<
       SdkPlatform | (string & {})
     >();
-    expectTypeOf<Event["agent"]>().toEqualTypeOf<string | undefined>();
-    expectTypeOf<Event["device_kind"]>().toEqualTypeOf<
-      DeviceKind | (string & {}) | undefined
+    expectTypeOf<
+      NonNullable<EventObject["device"]["agent"]>["name"]
+    >().toEqualTypeOf<string>();
+    expectTypeOf<EventObject["device"]["kind"]>().toEqualTypeOf<
+      DeviceKind | (string & {}) | null
     >();
-    expectTypeOf<Event["visitor_kind"]>().toEqualTypeOf<
-      VisitorKind | (string & {}) | undefined
+    expectTypeOf<EventObject["visitor"]["kind"]>().toEqualTypeOf<
+      VisitorKind | (string & {})
     >();
-    expectTypeOf<Event["ai"]>().toEqualTypeOf<AIAgent | undefined>();
+    expectTypeOf<
+      EventObject["visitor"]["ai"]
+    >().toEqualTypeOf<EventAI | null>();
+    expectTypeOf<EventAI["id"]>().toEqualTypeOf<
+      AIAgentId | (string & {}) | null
+    >();
+    expectTypeOf<EventAI["provider"]>().toEqualTypeOf<
+      AIProvider | (string & {}) | null
+    >();
     expectTypeOf<AIAgent["id"]>().toEqualTypeOf<
       AIAgentId | (string & {}) | undefined
     >();
@@ -536,9 +565,9 @@ describe("enum types", () => {
     expectTypeOf<AIAgent["verification"]["result"]>().toEqualTypeOf<
       AIVerificationResult | (string & {})
     >();
-    expectTypeOf<EventTrigger["signal"]>().toEqualTypeOf<SignalName>();
-    expectTypeOf<EventTrigger["confidence"]>().toEqualTypeOf<
-      Confidence | (string & {}) | undefined
+    expectTypeOf<EventFiredSignal["signal"]>().toEqualTypeOf<SignalName>();
+    expectTypeOf<EventFiredSignal["confidence"]>().toEqualTypeOf<
+      Confidence | (string & {}) | null
     >();
     expectTypeOf<Attestation["state"]>().toEqualTypeOf<
       AttestationState | (string & {})
@@ -547,11 +576,11 @@ describe("enum types", () => {
       SuspectLevel | (string & {})
     >();
 
-    const event = {} as Event;
+    const event = { risk: null, visitor: {} } as unknown as EventObject;
     // Both spellings compile, and so does a value a newer server adds.
-    const literal = event.suspect_level === "high";
-    const constant = event.suspect_level === SuspectLevel.High;
-    const future = event.visitor_kind === "not_yet_a_kind";
+    const literal = event.risk?.level === "high";
+    const constant = event.risk?.level === SuspectLevel.High;
+    const future = event.visitor.kind === "not_yet_a_kind";
     const signals: SignalName[] = [
       Signal.FingerprintSuppressed,
       "fingerprint_suppressed",
